@@ -324,7 +324,44 @@ function addSession() {
   render();
   if(state.configured){setBackendLifecycleStatus('NOT_VERIFIED');void checkBackendStatus();}
 }
+const chatActionMenu=htmlElement('div','chat-action-popover');
+chatActionMenu.id='chatActionPopover';chatActionMenu.setAttribute('role','menu');
+const chatMenuSupportsPopover=typeof chatActionMenu.showPopover==='function';
+if(chatMenuSupportsPopover)chatActionMenu.setAttribute('popover','manual');else chatActionMenu.hidden=true;
+document.body.append(chatActionMenu);
+let chatMenuTrigger=null;
+function closeChatActionMenu(restoreFocus=false){
+  if(chatMenuSupportsPopover&&chatActionMenu.matches(':popover-open'))chatActionMenu.hidePopover();
+  else if(!chatMenuSupportsPopover)chatActionMenu.hidden=true;
+  if(chatMenuTrigger){chatMenuTrigger.setAttribute('aria-expanded','false');if(restoreFocus&&chatMenuTrigger.isConnected)chatMenuTrigger.focus();}
+  chatMenuTrigger=null;
+}
+function positionChatActionMenu(){
+  if(!chatMenuTrigger?.isConnected)return;
+  const anchor=chatMenuTrigger.getBoundingClientRect(),rect=chatActionMenu.getBoundingClientRect();
+  chatActionMenu.style.left=`${Math.max(8,Math.min(anchor.right-rect.width,innerWidth-rect.width-8))}px`;
+  chatActionMenu.style.top=`${Math.max(8,Math.min(anchor.bottom+5,innerHeight-rect.height-8))}px`;
+}
+function openChatActionMenu(session,trigger){
+  if(chatMenuTrigger===trigger){closeChatActionMenu(true);return;}
+  closeChatActionMenu();chatMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');chatActionMenu.replaceChildren();
+  for(const [label,handler] of [
+    [session.pinned?'Bỏ ghim (chỉ trong tab)':'Ghim (chỉ trong tab)',()=>{session.pinned=!session.pinned;renderSidebar();}],
+    ['Đổi tên (chỉ trong tab)',()=>renameSession(session)],
+    [session.remote?'Ẩn khỏi tab · không xóa trên tài khoản':'Xóa khỏi tab',()=>deleteSession(session)],
+  ]){
+    const button=htmlElement('button','chat-action-option',label);button.type='button';button.setAttribute('role','menuitem');button.disabled=state.busy;
+    button.onclick=()=>{closeChatActionMenu();handler();};chatActionMenu.append(button);
+  }
+  if(chatMenuSupportsPopover)chatActionMenu.showPopover();else chatActionMenu.hidden=false;
+  requestAnimationFrame(()=>{positionChatActionMenu();chatActionMenu.querySelector('button')?.focus();});
+}
+document.addEventListener('pointerdown',event=>{if(chatMenuTrigger&&!chatActionMenu.contains(event.target)&&!chatMenuTrigger.contains(event.target))closeChatActionMenu();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&chatMenuTrigger){event.preventDefault();closeChatActionMenu(true);}});
+refs.chatList.addEventListener('scroll',()=>closeChatActionMenu(),{passive:true});
+addEventListener('resize',positionChatActionMenu);
 function renderSidebar() {
+  closeChatActionMenu();
   hideChatTooltip();
   refs.chatList.replaceChildren();
   const query=state.chatSearch.trim().toLocaleLowerCase('vi-VN');
@@ -338,13 +375,7 @@ function renderSidebar() {
     item.append(chatIcon, htmlElement('span', 'chat-title', `${session.pinned?'◆ ':''}${session.title}`));
     item.onclick = () => { if (!state.busy) { state.imageOperation++;state.active = session.id; resetRecall(); closeSidebar(); render(); setBackendLifecycleStatus('NOT_VERIFIED'); void checkBackendStatus(); } };
     const actions=htmlElement('span','chat-row-actions');
-    for(const [label,glyph,handler] of [
-      [session.pinned?'Bỏ ghim phiên (chỉ trong tab)':'Ghim phiên (chỉ trong tab)','◇',()=>{session.pinned=!session.pinned;renderSidebar();}],
-      ['Đổi tên phiên (chỉ trong tab)','✎',()=>renameSession(session)],
-      [session.remote?'Ẩn khỏi tab (không xóa trên tài khoản)':'Xóa phiên khỏi tab',session.remote?'Ẩn':'×',()=>deleteSession(session)],
-    ]){
-      const button=htmlElement('button',`chat-row-action${session.remote&&glyph==='Ẩn'?' remote-hide':''}`,glyph);button.type='button';button.title=label;button.setAttribute('aria-label',`${label}: ${session.title}`);button.disabled=state.busy;button.onclick=handler;actions.append(button);
-    }
+    const menuButton=htmlElement('button','chat-row-action');menuButton.type='button';menuButton.append(icon('ellipsis'));menuButton.title=`Thao tác hội thoại: ${session.title}`;menuButton.setAttribute('aria-label',menuButton.title);menuButton.setAttribute('aria-haspopup','menu');menuButton.setAttribute('aria-expanded','false');menuButton.disabled=state.busy;menuButton.onclick=()=>openChatActionMenu(session,menuButton);actions.append(menuButton);
     row.append(item,actions);refs.chatList.append(row);
   }
   if(!visible.length)refs.chatList.append(htmlElement('p','chat-search-empty','Không tìm thấy phiên phù hợp.'));

@@ -1,18 +1,34 @@
 import {MODEL_REGISTRY,UI_MODEL_IDS} from './model-registry.mjs';
-import {imageSha256} from './image-items.mjs';
+import {disambiguateNames,imageSha256} from './image-items.mjs';
+import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
 const $=selector=>document.querySelector(selector);
-const refs={gateway:$('#researchGateway'),notice:$('#researchNotice'),library:$('#sampleLibrary'),images:$('#researchImages'),imageCount:$('#imageCount'),hashStatus:$('#imageHashStatus'),files:$('#researchFiles'),drop:$('#researchDrop'),trials:$('#researchTrials'),capability:$('#researchCapability'),verify:$('#researchVerify'),widget:$('#researchWidget'),retry:$('#researchRetry'),turnstileStatus:$('#researchTurnstileStatus')};
-const state={health:null,images:[],trials:[],scenarioId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null};
+const refs={gateway:$('#researchGateway'),backend:$('#researchBackend'),notice:$('#researchNotice'),library:$('#sampleLibrary'),images:$('#researchImages'),imageCount:$('#imageCount'),hashStatus:$('#imageHashStatus'),files:$('#researchFiles'),drop:$('#researchDrop'),trials:$('#researchTrials'),capability:$('#researchCapability'),verify:$('#researchVerify'),widget:$('#researchWidget'),retry:$('#researchRetry'),turnstileStatus:$('#researchTurnstileStatus')};
+const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0};
 const apiBase=typeof cfg.API_BASE_URL==='string'?cfg.API_BASE_URL.replace(/\/$/,''):'';
 const configured=/^https:\/\//.test(apiBase)&&Boolean(cfg.TURNSTILE_SITE_KEY);
 const models=()=>compatibleModels(state.health,state.images.length);
 const note=(message,type='info')=>{refs.notice.textContent=message;refs.notice.hidden=!message;refs.notice.dataset.type=type;};
 const safeCode=value=>typeof value==='string'&&/^[A-Z0-9_]{2,64}$/.test(value)?value:null;
 const escapeAttribute=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+async function checkBackendStatus(modelId,force=false){
+  if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';return;}
+  if(!force&&state.backendModelId===modelId)return;
+  state.backendModelId=modelId;const epoch=++state.backendEpoch;
+  refs.backend.textContent='Backend: đang kiểm tra';refs.backend.dataset.state='unknown';
+  try{
+    const response=await fetch(`${apiBase}/backend-status?model_id=${encodeURIComponent(modelId)}`,{cache:'no-store',signal:AbortSignal.timeout(12_000)});
+    const data=await response.json();if(!response.ok||data.model_id!==modelId)throw Error('BACKEND_STATUS');
+    if(epoch!==state.backendEpoch)return;
+    const status=['Ready','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${status}`;
+    refs.backend.dataset.state=status.toLowerCase();
+    refs.backend.title=data.backend?.checked_at?`Kiểm tra: ${data.backend.checked_at}`:'Chưa xác minh thời điểm kiểm tra';
+  }catch{if(epoch===state.backendEpoch){refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';}}
+}
 
 async function loadHealth(){
   if(!configured){refs.gateway.textContent='Chưa cấu hình Gateway';refs.gateway.dataset.state='error';note('Thiếu URL Gateway hoặc Turnstile sitekey công khai.','error');return;}
@@ -27,13 +43,15 @@ async function loadHealth(){
 
 function renderLibrary(){
   refs.library.replaceChildren();
+  let group=null,lastCategory=null;
   for(const scenario of SAMPLE_SCENARIOS){
+    if(scenario.category!==lastCategory){lastCategory=scenario.category;group=document.createElement('section');group.className='research-library-group';const heading=document.createElement('h3');heading.textContent=lastCategory;group.append(heading);refs.library.append(group);}
     const button=document.createElement('button');button.type='button';button.dataset.scenario=scenario.id;
     const name=document.createElement('strong');name.textContent=scenario.title;
     const category=document.createElement('span');category.className='category';category.textContent=scenario.category;
     const count=document.createElement('span');count.className='sample-count';count.textContent=`${scenario.imageIds.length} ảnh`;
     button.append(name,category,count);button.title=`${scenario.question} · tham chiếu ${scenario.reference}`;
-    button.addEventListener('click',()=>void useScenario(scenario));refs.library.append(button);
+    button.addEventListener('click',()=>void useScenario(scenario));group.append(button);
   }
 }
 
@@ -64,8 +82,8 @@ async function useScenario(scenario){
       const blob=await response.blob();const file=new File([blob],`khu-vuc-${id}.png`,{type:'image/png'});
       next.push(await makeImage(file,`sample:${id}`,sample.sha256));
     }
-    clearImages(state.images);state.images=next;state.scenarioId=scenario.id;
-    state.trials=[defaultTrial(scenario.question,scenario.reference,compatibleModels(state.health,next.length)[0],'LOCKED_SYNTHETIC')];
+    clearImages(state.images);state.images=next;state.scenarioId=scenario.id;$('#sampleDisclosure').open=false;
+    state.trials=[defaultTrial(scenario.question,scenario.reference,compatibleModels(state.health,next.length)[0],'LOCKED_SYNTHETIC')];state.activeTrialId=state.trials[0].id;
     refs.hashStatus.textContent='Ảnh mẫu và đáp án tham chiếu khớp với SHA-256 đã khóa.';note('');render();
   }catch(error){clearImages(next);refs.hashStatus.textContent='Không thể xác minh bộ ảnh mẫu.';note(error.message,'error');}
   finally{state.loadingImages=false;renderImages();renderTrials();}
@@ -79,8 +97,13 @@ async function useUploadedFiles(fileList){
   state.loadingImages=true;refs.hashStatus.textContent='Đang tính SHA-256 và kiểm tra kích thước ảnh…';
   const next=[];
   try{
-    for(const file of files)next.push(await makeImage(file,'uploaded'));
-    clearImages(state.images);state.images=next;state.scenarioId=null;state.trials=[defaultTrial('', '',compatibleModels(state.health,next.length)[0])];
+    for(const file of files){
+      const item=await makeImage(file,'uploaded');
+      if(next.some(previous=>previous.sha256===item.sha256)&&!confirm(`Ảnh ${file.name} trùng nội dung với ảnh đã chọn. Chọn OK để giữ thêm, Cancel để bỏ qua.`)){URL.revokeObjectURL(item.url);continue;}
+      next.push(item);
+    }
+    if(!next.length)throw Error('Không có ảnh mới được chọn.');
+    clearImages(state.images);state.images=disambiguateNames(next);state.scenarioId=null;state.trials=[defaultTrial('', '',compatibleModels(state.health,next.length)[0])];state.activeTrialId=state.trials[0].id;
     refs.hashStatus.textContent='SHA-256 đã tính trong trình duyệt. Nhập đáp án tham chiếu nếu bạn có nguồn kiểm tra.';note('');render();
   }catch(error){clearImages(next);note(error.message,'error');refs.hashStatus.textContent='Bộ ảnh cũ được giữ nguyên.';}
   finally{state.loadingImages=false;refs.files.value='';renderImages();renderTrials();}
@@ -92,12 +115,12 @@ function renderImages(){
     const row=document.createElement('div');row.className='research-image';
     const preview=document.createElement('img');preview.src=image.url;preview.alt=`Ảnh ${index+1}`;
     const copy=document.createElement('div');copy.className='research-image-copy';
-    const title=document.createElement('strong');title.textContent=`${index+1}. ${image.source.startsWith('sample:')?'Khu vực '+image.source.slice(-1).toUpperCase():image.file.name}`;
+    const title=document.createElement('strong');title.textContent=`${index+1}. ${image.source.startsWith('sample:')?'Khu vực '+image.source.slice(-1).toUpperCase():image.displayName||image.file.name}`;
     const hash=document.createElement('small');hash.textContent=`SHA-256 ${image.sha256.slice(0,16)}… · ${(image.file.size/1024).toFixed(0)} KB`;hash.title=image.sha256;
     copy.append(title,hash);
     const tools=document.createElement('div');tools.className='research-image-tools';
-    for(const [label,text,fn] of [['Xem ảnh lớn','↗',()=>openImage(index)],['Đưa ảnh lên trước','↑',()=>moveImage(index,-1)],['Đưa ảnh xuống sau','↓',()=>moveImage(index,1)]]){
-      const button=document.createElement('button');button.type='button';button.textContent=text;button.title=label;button.setAttribute('aria-label',`${label} ${index+1}`);button.disabled=state.busy||state.loadingImages||(text==='↑'&&index===0)||(text==='↓'&&index===state.images.length-1);button.onclick=fn;tools.append(button);
+    for(const [label,iconName,fn] of [['Xem ảnh lớn','zoom-in',()=>openImage(index)],['Đưa ảnh lên trước','arrow-up',()=>moveImage(index,-1)],['Đưa ảnh xuống sau','arrow-down',()=>moveImage(index,1)]]){
+      const button=document.createElement('button');button.type='button';button.append(icon(iconName));button.title=label;button.setAttribute('aria-label',`${label} ${index+1}`);button.disabled=state.busy||state.loadingImages||(iconName==='arrow-up'&&index===0)||(iconName==='arrow-down'&&index===state.images.length-1);button.onclick=fn;tools.append(button);
     }
     row.append(preview,copy,tools);refs.images.append(row);
   });
@@ -113,8 +136,17 @@ function openImage(index){const image=state.images[index];if(!image)return;$('#r
 function renderTrials(){
   refs.trials.replaceChildren();const choices=models();
   refs.capability.textContent=state.images.length?`${choices.length} model tương thích`:'Chọn ảnh để bắt đầu';
+  $('#researchEmpty').hidden=state.images.length>0;
+  const base=state.trials.at(-1),selected=choices.find(item=>item.model_id===base?.modelId);
+  $('#addVariant').disabled=!state.images.length||!choices.length||state.busy;
+  $('#addModel').disabled=!state.images.length||!choices.some(item=>item.model_id!==base?.modelId)||state.busy;
+  $('#addToken').disabled=!state.images.length||!selected?.max_new_tokens.some(value=>value!==base?.maxNewTokens)||state.busy;
+  $('#addTrialButton').setAttribute('aria-disabled',String(!state.images.length||!choices.length||state.busy));
+  const activeTrial=state.trials.find(item=>item.id===state.activeTrialId)||base;
+  void checkBackendStatus(activeTrial?.modelId||null);
   for(const trial of state.trials){
     const card=document.createElement('article');card.className='research-trial';card.dataset.trial=trial.id;
+    card.addEventListener('focusin',()=>{if(state.activeTrialId!==trial.id){state.activeTrialId=trial.id;void checkBackendStatus(trial.modelId);}});
     const header=document.createElement('div');header.className='research-trial-head';const name=document.createElement('strong');name.textContent=`Lượt ${state.trials.indexOf(trial)+1}`;const status=document.createElement('span');status.textContent=trial.status==='PASS'?'Hoàn thành':trial.status==='ERROR'?'Có lỗi':trial.status==='RUNNING'?'Đang chạy':'Chưa gửi';header.append(name,status);
     const comparison=document.createElement('div');comparison.className='research-comparison';comparison.textContent=comparisonLabel(comparisonType(trial,state.trials.find(item=>item.id===trial.comparisonWith)));
     const selectors=document.createElement('div');selectors.className='trial-selectors';
@@ -122,11 +154,11 @@ function renderTrials(){
     for(const item of choices){const option=document.createElement('option');option.value=item.model_id;option.textContent=`${MODEL_REGISTRY[item.model_id].shortName} · ${MODEL_REGISTRY[item.model_id].backbone}`;modelSelect.append(option);}modelSelect.value=trial.modelId;modelSelect.disabled=state.busy||choices.length===0||trial.status!=='NOT_RUN';modelLabel.append(modelSelect);
     const tokenLabel=document.createElement('label');tokenLabel.textContent='Giới hạn';const tokenSelect=document.createElement('select');tokenSelect.setAttribute('aria-label','Giới hạn token');
     const setTokenOptions=()=>{tokenSelect.replaceChildren();for(const token of choices.find(item=>item.model_id===modelSelect.value)?.max_new_tokens||[]){const option=document.createElement('option');option.value=String(token);option.textContent=`${token} tokens`;tokenSelect.append(option);}tokenSelect.value=String(trial.maxNewTokens);};setTokenOptions();tokenSelect.disabled=state.busy||!tokenSelect.options.length||trial.status!=='NOT_RUN';tokenLabel.append(tokenSelect);selectors.append(modelLabel,tokenLabel);
-    modelSelect.onchange=()=>{trial.modelId=modelSelect.value;trial.maxNewTokens=choices.find(item=>item.model_id===trial.modelId)?.max_new_tokens[0]||32;resetTrial(trial);renderTrials();};
+    modelSelect.onchange=()=>{trial.modelId=modelSelect.value;trial.maxNewTokens=choices.find(item=>item.model_id===trial.modelId)?.max_new_tokens[0]||32;resetTrial(trial);state.activeTrialId=trial.id;state.backendModelId=null;renderTrials();};
     tokenSelect.onchange=()=>{trial.maxNewTokens=Number(tokenSelect.value);resetTrial(trial);renderTrials();};
     const questionLabel=document.createElement('label');questionLabel.textContent='Câu hỏi';const question=document.createElement('textarea');question.maxLength=1000;question.value=trial.question;question.placeholder='Câu hỏi bằng tiếng Việt…';question.disabled=state.busy||trial.status!=='NOT_RUN';question.addEventListener('input',()=>{if(trial.question!==question.value){trial.question=question.value;trial.reference='';trial.referenceSource='USER_REVIEW_REQUIRED';reference.value='';resetTrial(trial);statusLine.textContent='Câu hỏi đã đổi. Cần kiểm tra lại đáp án tham chiếu.';}});questionLabel.append(question);
     const referenceLabel=document.createElement('label');referenceLabel.textContent='Đáp án tham chiếu · do bạn xác minh';const reference=document.createElement('input');reference.maxLength=300;reference.value=trial.reference;reference.placeholder='Chưa có tham chiếu';reference.disabled=state.busy;reference.oninput=()=>{if(trial.reference!==reference.value){trial.reference=reference.value;trial.referenceSource='USER_ENTERED';trial.assessment='NOT_ASSESSED';const assessmentSelect=card.querySelector('.trial-assessment select');if(assessmentSelect)assessmentSelect.value='NOT_ASSESSED';}};referenceLabel.append(reference);
-    const toolbar=document.createElement('div');toolbar.className='trial-toolbar';const run=document.createElement('button');run.className='trial-run';run.type='button';run.textContent=trial.status==='NOT_RUN'?'Gửi một lượt':'Đã gửi · tạo lượt mới';run.disabled=state.busy||state.loadingImages||!choices.length||trial.status!=='NOT_RUN';run.onclick=()=>void runTrial(trial.id);const remove=document.createElement('button');remove.className='trial-remove';remove.type='button';remove.textContent='Xóa lượt';remove.disabled=state.busy;remove.onclick=()=>{if(trial.status!=='NOT_RUN'&&!confirm('Xóa lượt thử và kết quả trong tab?'))return;for(const item of state.trials)if(item.comparisonWith===trial.id)item.comparisonWith=trial.comparisonWith;state.trials=state.trials.filter(item=>item!==trial);renderTrials();};toolbar.append(run,remove);
+    const toolbar=document.createElement('div');toolbar.className='trial-toolbar';const run=document.createElement('button');run.className='trial-run';run.type='button';run.textContent=trial.status==='NOT_RUN'?'Gửi một lượt':'Đã gửi';run.title=trial.status==='NOT_RUN'?'Gửi thủ công đúng một request':'Lượt đã gửi được giữ nguyên. Dùng Thêm lượt để tiếp tục.';run.disabled=state.busy||state.loadingImages||!choices.length||trial.status!=='NOT_RUN';run.onclick=()=>void runTrial(trial.id);const remove=document.createElement('button');remove.className='trial-remove';remove.type='button';remove.textContent='Xóa lượt';remove.disabled=state.busy;remove.onclick=()=>{if(trial.status!=='NOT_RUN'&&!confirm('Xóa lượt thử và kết quả trong tab?'))return;for(const item of state.trials)if(item.comparisonWith===trial.id)item.comparisonWith=trial.comparisonWith;state.trials=state.trials.filter(item=>item!==trial);if(state.activeTrialId===trial.id)state.activeTrialId=state.trials.at(-1)?.id||null;renderTrials();};toolbar.append(run,remove);
     const statusLine=document.createElement('p');statusLine.className='trial-status';statusLine.dataset.state=trial.status;statusLine.textContent=trial.status==='PASS'?'Gateway đã trả kết quả và provenance hợp lệ.':trial.status==='ERROR'?`Lỗi ${trial.errorCode||'không rõ'} · HTTP ${trial.httpStatus??'—'} · request ${trial.requestId||'—'}`:trial.status==='RUNNING'?'Đang chờ Gateway; không gửi thêm lượt khác.':'Mỗi lần bấm chỉ gửi đúng một request.';
     card.append(header,comparison,selectors,questionLabel,referenceLabel,toolbar,statusLine);
     if(trial.status==='PASS'||trial.status==='ERROR')card.append(resultNode(trial));
@@ -157,14 +189,14 @@ function addTrial(kind){
     const next=selected.max_new_tokens.find(value=>value!==base.maxNewTokens);
     if(next==null){note(base.modelId===UI_MODEL_IDS.V04?'SSRC v04 chỉ hỗ trợ 32. Hãy thêm Extended 4B bằng “Model tương thích”, rồi so sánh 64/128 trong cùng backend.':'Model này không có mức token khác trong cùng backend.');return;}token=next;
   }
-  const trial=defaultTrial(base.question,base.reference,selected,base.referenceSource);trial.maxNewTokens=token;trial.comparisonWith=state.trials.length?base.id:null;state.trials.push(trial);note('');renderTrials();trialCardFocus(trial.id);
+  const trial=defaultTrial(base.question,base.reference,selected,base.referenceSource);trial.maxNewTokens=token;trial.comparisonWith=state.trials.length?base.id:null;state.trials.push(trial);state.activeTrialId=trial.id;note('');renderTrials();trialCardFocus(trial.id);
 }
 function trialCardFocus(id){refs.trials.querySelector(`[data-trial="${escapeAttribute(id)}"] textarea`)?.focus();}
 
-function verificationMessage(value){refs.turnstileStatus.textContent=value;}
+function verificationMessage(value){refs.turnstileStatus.textContent=value;$('#researchVerificationLabel').replaceChildren(icon(state.turnstileToken?'shield-check':'shield-alert'),document.createTextNode(state.turnstileToken?' Đã xác minh':' Xác minh cho lượt tiếp theo'));$('.research-verification').dataset.state=state.turnstileToken?'verified':state.widgetOpened?'open':'idle';}
 function removeWidget(){clearTimeout(state.turnstileTimer);state.widgetEpoch++;if(window.turnstile&&state.widgetId!==null)try{window.turnstile.remove(state.widgetId);}catch{}state.widgetId=null;state.widgetTheme='';refs.widget.replaceChildren();}
 function showVerification(){
-  state.widgetOpened=true;refs.widget.hidden=false;refs.verify.hidden=true;verificationMessage('Đang tải xác minh…');
+  state.widgetOpened=true;refs.widget.hidden=false;refs.verify.hidden=true;verificationMessage('Đang tải xác minh…');$('.research-verification').scrollIntoView({block:'center',behavior:'smooth'});
   renderWidget(Date.now());
 }
 function renderWidget(started){
@@ -177,7 +209,7 @@ function renderWidget(started){
   try{
     state.widgetId=window.turnstile.render(refs.widget,turnstileWidgetOptions({
       sitekey:cfg.TURNSTILE_SITE_KEY,theme:document.documentElement.classList.contains('theme-light')?'light':'dark',isCurrent:()=>epoch===state.widgetEpoch,
-      onVerified:token=>{state.turnstileToken=token;state.widgetNeedsReset=false;verificationMessage('Đã xác minh cho một lượt gửi.');refs.widget.hidden=true;refs.verify.hidden=false;refs.verify.textContent='Đã xác minh';refs.retry.hidden=true;},
+      onVerified:token=>{state.turnstileToken=token;state.widgetNeedsReset=false;verificationMessage('Đã xác minh cho một lượt gửi.');refs.widget.hidden=true;refs.verify.hidden=false;refs.verify.replaceChildren(icon('shield-check'),document.createTextNode(' Đã xác minh'));refs.retry.hidden=true;if(refs.notice.dataset.type==='error'&&refs.notice.textContent.startsWith('Xác minh Turnstile'))note('');},
       onExpired:()=>{state.turnstileToken='';state.widgetNeedsReset=true;refs.widget.hidden=false;refs.verify.hidden=true;refs.retry.hidden=false;verificationMessage('Xác minh hết hạn. Cần token mới.');},
       onTimeout:()=>{state.turnstileToken='';state.widgetNeedsReset=true;refs.retry.hidden=false;verificationMessage('Xác minh quá thời gian. Bấm thử lại.');},
       onError:code=>{state.turnstileToken='';state.widgetNeedsReset=true;refs.retry.hidden=false;verificationMessage(`${turnstileErrorText(code)} Bấm thử lại.`);},
@@ -215,12 +247,26 @@ async function runTrial(id){
     if(!checked){trial.errorCode='PROVENANCE_MISMATCH';throw Error('Gateway trả kết quả không khớp model, token hoặc số ảnh.');}
     trial.answer=checked.answer;trial.provenance=checked.provenance;trial.status='PASS';note('Lượt thử hoàn thành. Đánh giá đáp án thủ công trước khi xuất.');
   }catch(error){trial.status='ERROR';trial.errorCode=trial.errorCode||(error?.name==='TimeoutError'?'CLIENT_TIMEOUT':'NETWORK_OR_RESPONSE_ERROR');note(`${error?.message||'Lượt thử thất bại.'} Không tự gửi lại. HTTP ${trial.httpStatus??'—'} · ${trial.errorCode} · request ${trial.requestId||'—'}.`,'error');}
-  finally{trial.completedAt=new Date().toISOString();trial.wallSeconds=Number(((performance.now()-begin)/1000).toFixed(3));state.busy=false;renderTrials();}
+  finally{trial.completedAt=new Date().toISOString();trial.wallSeconds=Number(((performance.now()-begin)/1000).toFixed(3));state.busy=false;renderTrials();dispatchEvent(new Event('vinfqa:inference-finished'));}
 }
 
 function download(type){const data=researchExport(state);let content,mime,extension;if(type==='json'){content=JSON.stringify(data,null,2);mime='application/json';extension='json';}else if(type==='csv'){content=researchCsv(data);mime='text/csv;charset=utf-8';extension='csv';}else{content=researchMarkdown(data);mime='text/markdown;charset=utf-8';extension='md';}const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`vinfqa-research-${new Date().toISOString().slice(0,10)}.${extension}`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
 renderLibrary();render();void loadHealth();
+const attach=$('#researchAttach');attach.prepend(icon('image-plus'));setIcon($('#researchTheme'),'sun');setIcon($('#researchBackendRefresh'),'refresh-cw');setIcon($('#researchCloseViewer'),'x');
+$('#researchVerificationLabel').prepend(icon('shield-alert'));
+$('#researchExportButton').prepend(icon('download'));$('#addTrialButton').prepend(icon('plus'));$('#researchHelp summary').prepend(icon('info'));$('#sampleDisclosure summary').prepend(icon('chevron-down'));
+$('#researchVerify').prepend(icon('shield-alert'));$('#gpuQuotaRefresh').replaceChildren(icon('refresh-cw'));
+const syncThemeIcon=()=>setIcon($('#researchTheme'),document.documentElement.classList.contains('theme-light')?'moon':'sun');
+const quotaRoot=$('#gpuQuota');const syncQuotaMini=()=>{const compact=$('#gpuQuotaCompact').textContent.trim();$('#researchQuotaLabel').textContent=`ZeroGPU ${compact==='GPU --'?'--':compact.split('/')[0].trim()}`;$('#researchQuotaFill').style.width=$('#gpuQuotaBar').style.width||'0%';$('#researchQuotaMenu').dataset.state=quotaRoot.dataset.state||'loading';};
+new MutationObserver(syncQuotaMini).observe(quotaRoot,{attributes:true,subtree:true,childList:true,characterData:true});syncQuotaMini();
+function closeResearchMenus(except=null){for(const menu of [$('#researchQuotaMenu'),$('#researchHelp'),$('#researchExportMenu'),$('#addTrialMenu')])if(menu!==except)menu.open=false;}
+document.addEventListener('pointerdown',event=>{for(const menu of [$('#researchQuotaMenu'),$('#researchHelp'),$('#researchExportMenu'),$('#addTrialMenu')])if(menu.open&&!menu.contains(event.target))menu.open=false;});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeResearchMenus();});
+for(const menu of [$('#researchQuotaMenu'),$('#researchHelp'),$('#researchExportMenu'),$('#addTrialMenu')])menu.addEventListener('toggle',()=>{if(menu.open)closeResearchMenus(menu);});
+$('#addTrialButton').addEventListener('click',event=>{if(event.currentTarget.getAttribute('aria-disabled')==='true'){event.preventDefault();$('#addTrialMenu').open=false;}});
+for(const id of ['addVariant','addModel','addToken','exportResearchJson','exportResearchCsv','exportResearchMarkdown'])$('#'+id).addEventListener('click',()=>closeResearchMenus());
+$('#researchBackendRefresh').onclick=()=>void checkBackendStatus((state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1))?.modelId,true);
 $('#researchAttach').onclick=()=>refs.files.click();refs.files.onchange=()=>void useUploadedFiles(refs.files.files);
 refs.drop.addEventListener('dragover',event=>{event.preventDefault();refs.drop.classList.add('drag-over');});
 refs.drop.addEventListener('dragleave',()=>refs.drop.classList.remove('drag-over'));
@@ -230,6 +276,6 @@ refs.verify.onclick=()=>{if(state.turnstileToken){verificationMessage('Đã xác
 refs.retry.onclick=retryVerification;
 $('#exportResearchJson').onclick=()=>download('json');$('#exportResearchCsv').onclick=()=>download('csv');$('#exportResearchMarkdown').onclick=()=>download('markdown');
 $('#researchCloseViewer').onclick=()=>$('#researchImageViewer').close();$('#researchImageViewer').onclick=event=>{if(event.target.id==='researchImageViewer')event.target.close();};
-$('#researchTheme').onclick=()=>{document.documentElement.classList.toggle('theme-light');const light=document.documentElement.classList.contains('theme-light');try{localStorage.setItem('vinfqa.theme',light?'light':'dark');}catch{}if(!state.turnstileToken&&state.widgetOpened){removeWidget();renderWidget(Date.now());}};
-try{if(localStorage.getItem('vinfqa.theme')==='light')document.documentElement.classList.add('theme-light');}catch{}
+$('#researchTheme').onclick=()=>{document.documentElement.classList.toggle('theme-light');const light=document.documentElement.classList.contains('theme-light');syncThemeIcon();try{localStorage.setItem('vinfqa.theme',light?'light':'dark');}catch{}if(!state.turnstileToken&&state.widgetOpened){removeWidget();renderWidget(Date.now());}};
+try{if(localStorage.getItem('vinfqa.theme')==='light')document.documentElement.classList.add('theme-light');}catch{}syncThemeIcon();
 addEventListener('beforeunload',()=>clearImages(state.images));

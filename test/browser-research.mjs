@@ -23,16 +23,16 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
   await context.addInitScript(()=>{window.__widgetCount=0;window.__widgetReset=0;window.turnstile={render:(element,options)=>{window.__widgetCount++;window.__widget=options;element.textContent='Turnstile local mock';return 'research-widget';},reset:()=>{window.__widgetReset++;},remove:()=>{}};});
   await context.route('https://challenges.cloudflare.com/**',route=>route.abort());
-  const requests=[];let remoteDeleteAttempts=0;
+  const requests=[];let remoteDeleteAttempts=0;let quotaMode='available';let healthMode='ready';
   await context.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/health'){
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ready',capabilities:{max_new_tokens:[32,64,128],models:[
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:healthMode,capabilities:{max_new_tokens:[32,64,128],models:[
         {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
       ]}})});return;
     }
-    if(path==='/backend-status'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:'s3-v04-4b',backend:{status:'Ready',checked_at:new Date().toISOString()}})});return;}
-    if(path==='/quota'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'available',remaining_seconds:289,base_seconds:300,checked_at:new Date().toISOString()})});return;}
+    if(path==='/backend-status'){const modelId=new URL(route.request().url()).searchParams.get('model_id')||'s3-v04-4b';await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:modelId,backend:{status:'Ready',checked_at:new Date().toISOString()}})});return;}
+    if(path==='/quota'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(quotaMode==='unavailable'?{status:'unavailable'}:{status:'available',remaining_seconds:quotaMode==='low'?30:quotaMode==='exhausted'?0:289,base_seconds:300,checked_at:new Date().toISOString()})});return;}
     if(path==='/history'&&route.request().method()==='GET'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({conversations:[{id:'11111111-1111-4111-8111-111111111111',title:'Phiên tài khoản',messages:[]}]})});return;}
     if(path.startsWith('/history/')&&route.request().method()==='DELETE'){remoteDeleteAttempts++;throw Error('Research branch must not delete cloud history');}
     assert.ok(['/infer','/infer-multi'].includes(path),`Unexpected Gateway path ${path}`);
@@ -44,7 +44,7 @@ try{
     if(text.includes('MOCK_QUOTA')){await route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({status:'ERROR',code:'HF_QUOTA_EXHAUSTED',request_id:`mock-${requests.length}`})});return;}
     const provenance={inference_mode:modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',requested_max_new_tokens:cap,max_new_tokens:cap,output_tokens:3,verification_status:'VERIFIED',elapsed_seconds:.04};
     if(modelId==='m7-7b-nb136')Object.assign(provenance,{model_id:modelId,image_count:imageCount});
-    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'INFERENCE_COMPLETED',answer:imageCount===4?'85':'24',request_id:`mock-${requests.length}`,provenance})});
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'INFERENCE_COMPLETED',answer:text.includes('LONG_ANSWER')?'Kết quả mock dài để kiểm tra xuống dòng và bố cục. '.repeat(28):imageCount===4?'85':'24',request_id:`mock-${requests.length}`,provenance})});
   });
   const page=await context.newPage();const errors=[];let nextDialogAnswer='';page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>{void dialog.accept(nextDialogAnswer);nextDialogAnswer='';});
   const capture=async name=>{if(!screenshots)return;await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);await page.screenshot({path:`${screenshots}/${name}`,fullPage:true});};
@@ -52,15 +52,29 @@ try{
   await page.getByText('Gateway sẵn sàng').waitFor();
   assert.equal(await page.locator('.research-trial').count(),0);
   assert.equal(await page.evaluate(()=>window.__widgetCount),0);
+  assert.equal(await page.locator('#researchEmpty').isVisible(),true);
+  assert.equal(await page.locator('#addTrialButton').getAttribute('aria-disabled'),'true');
+  await page.locator('#researchQuotaMenu summary').click();
+  for(const [mode,expected] of [['low','low'],['exhausted','exhausted'],['unavailable','unavailable'],['available','available']]){
+    quotaMode=mode;await page.locator('#gpuQuotaRefresh').click();await page.waitForFunction(value=>document.querySelector('#researchQuotaMenu')?.dataset.state===value,expected);
+    if(['low','exhausted','unavailable'].includes(mode)){await page.waitForTimeout(320);await capture(`research-quota-${mode}-local-mock.png`);}
+  }
+  await page.locator('#researchQuotaMenu summary').click();
   await capture('research-empty-desktop-local-mock.png');
+  await page.locator('#sampleDisclosure summary').click();
+  assert.equal(await page.locator('[data-scenario]').count(),8);
+  assert.equal(await page.locator('.research-library-group').count(),4);
+  await capture('research-library-open-local-mock.png');
   await page.locator('[data-scenario="chart-a-feb"]').click();
   await page.getByText('Ảnh mẫu và đáp án tham chiếu khớp').waitFor();
   assert.equal(await page.locator('.research-image').count(),1);
   assert.equal(await page.locator('.research-trial').count(),1);
+  await page.getByText(/Backend SSRC v04: Ready/).waitFor();
   assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),2);
-  await page.locator('#addToken').click();
+  await page.locator('#addTrialButton').click();
+  assert.equal(await page.locator('#addToken').isDisabled(),true);
   assert.equal(await page.locator('.research-trial').count(),1,'v04 32 cannot be framed as a token-only comparison');
-  await page.locator('#addModel').click();await page.locator('#addToken').click();
+  await page.locator('#addModel').click();await page.locator('#addTrialButton').click();await page.locator('#addToken').click();
   assert.equal(await page.locator('.research-trial').count(),3);
   assert.match(await page.locator('.research-trial').nth(1).locator('.research-comparison').innerText(),/Khác backend/);
   assert.match(await page.locator('.research-trial').nth(2).locator('.research-comparison').innerText(),/Cùng backend/);
@@ -69,13 +83,17 @@ try{
   await page.locator('.research-trial').first().locator('.trial-run').click();
   assert.equal(requests.length,0,'No inference request before explicit Turnstile completion');
   await page.waitForFunction(()=>window.__widgetCount===1);
+  await capture('research-turnstile-loading-local-mock.png');
   assert.equal(await page.evaluate(()=>window.__widget.action),'vinfqa_infer');
   await page.evaluate(()=>window.__widget['error-callback']('110200'));
   assert.match(await page.locator('#researchTurnstileStatus').innerText(),/110200/);
+  await capture('research-turnstile-error-local-mock.png');
   assert.equal(requests.length,0);
   await page.locator('#researchRetry').click();
   assert.equal(await page.evaluate(()=>window.__widgetReset),1);
   await page.evaluate(()=>window.__widget.callback('LOCAL_MOCK_1'));
+  assert.equal(await page.locator('#researchNotice').isVisible(),false);
+  await capture('research-turnstile-verified-local-mock.png');
   await page.locator('.research-trial').first().locator('.trial-run').click();
   await page.locator('.research-trial').first().locator('.trial-status[data-state="PASS"]').waitFor();
   assert.deepEqual(requests[0],{path:'/infer',modelId:'s3-v04-4b',cap:32,imageCount:1});
@@ -99,12 +117,15 @@ try{
   await page.locator('.research-trial').nth(2).locator('.trial-status[data-state="PASS"]').waitFor();
   assert.deepEqual(requests[2],{path:'/infer',modelId:'s3-extended-4b',cap:128,imageCount:1});
   await capture('research-results-desktop-local-mock.png');
+  await page.locator('#researchExportButton').click();
+  await capture('research-export-menu-local-mock.png');
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#exportResearchJson').click()]);
   const data=JSON.parse(await readFile(await download.path(),'utf8'));
   assert.equal(data.trials.length,3);assert.equal(data.trials[0].assessment,'NOT_ASSESSED');assert.equal(data.trials[0].reference_answer,'25');assert.equal(data.trials[0].answer,'24');assert.equal(data.trials[1].comparison_type,'DIFFERENT_BACKEND');assert.equal(data.trials[2].comparison_type,'SAME_BACKEND_TOKEN');assert.equal(data.images.length,1);assert.match(data.images[0].sha256,/^[a-f0-9]{64}$/);
   assert.equal(JSON.stringify(data).includes('LOCAL_MOCK_'),false);
-  await page.locator('[data-scenario="compare-abcd"]').click();
+  await page.locator('#sampleDisclosure summary').click();await page.locator('[data-scenario="compare-abcd"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('.research-image').length===4);
+  await page.getByText(/Backend M7.*: Ready/).waitFor();
   assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),1);
   assert.equal(await page.locator('.research-trial select[aria-label="Giới hạn token"]').inputValue(),'96');
   await page.locator('.research-image-tools button').first().click();
@@ -115,7 +136,7 @@ try{
   await page.locator('.research-trial').first().locator('.trial-run').click();
   await page.locator('.research-trial').first().locator('.trial-status[data-state="PASS"]').waitFor();
   assert.deepEqual(requests[3],{path:'/infer-multi',modelId:'m7-7b-nb136',cap:96,imageCount:4});
-  await page.locator('#addVariant').click();
+  await page.locator('#addTrialButton').click();await page.locator('#addVariant').click();
   await page.locator('.research-trial').nth(1).locator('textarea').fill('MOCK_QUOTA · câu hỏi thử lỗi');
   assert.equal(await page.locator('.research-trial').nth(1).locator('input').inputValue(),'');
   await page.locator('#researchVerify').click();await page.evaluate(()=>window.__widget.callback('LOCAL_MOCK_5'));
@@ -123,7 +144,17 @@ try{
   await page.locator('.research-trial').nth(1).locator('.trial-status[data-state="ERROR"]').waitFor();
   assert.match(await page.locator('#researchNotice').innerText(),/Quota ZeroGPU/);
   assert.equal(requests.length,5,'Quota failure is not retried automatically');
+  await page.evaluate(()=>window.__widget['expired-callback']());
+  assert.match(await page.locator('#researchTurnstileStatus').innerText(),/hết hạn/i);
+  await capture('research-turnstile-expired-local-mock.png');
   await capture('research-error-desktop-local-mock.png');
+  await page.locator('#addTrialButton').click();await page.locator('#addVariant').click();
+  await page.locator('.research-trial').last().locator('textarea').fill('LONG_ANSWER · câu hỏi dài để kiểm tra bố cục nhiều dòng '.repeat(12));
+  await page.locator('#researchRetry').click();await page.evaluate(()=>window.__widget.callback('LOCAL_MOCK_6'));
+  await page.locator('.research-trial').last().locator('.trial-run').click();
+  await page.locator('.research-trial').last().locator('.trial-status[data-state="PASS"]').waitFor();
+  assert.ok((await page.locator('.research-trial').last().locator('.research-result .answer').innerText()).length>500);
+  await capture('research-long-answer-desktop-local-mock.png');
   await page.locator('#researchTheme').click();assert.equal(await page.locator('html.theme-light').count(),1);
   await capture('research-four-images-light-local-mock.png');
   await page.locator('#researchTheme').click();
@@ -139,6 +170,15 @@ try{
   await page.locator('.research-image').first().getByRole('button',{name:/Đưa ảnh xuống sau/}).click();
   assert.match(await page.locator('.research-image').first().innerText(),/khu-vuc-b/);
   await capture('research-uploaded-two-images-local-mock.png');
+  await page.locator('#researchFiles').setInputFiles([resolve(root,'assets/samples/khu-vuc-a.png'),resolve(root,'assets/samples/khu-vuc-a.png')]);
+  await page.waitForFunction(()=>document.querySelectorAll('.research-image').length===2&&document.querySelectorAll('.research-image')[1]?.textContent.includes('khu-vuc-a (2)'));
+  assert.match(await page.locator('.research-image').nth(1).innerText(),/khu-vuc-a \(2\)/);
+  healthMode='paused';await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByText('Gateway chưa xác minh').waitFor();
+  await page.locator('#sampleDisclosure summary').click();await page.locator('[data-scenario="chart-a-feb"]').click();
+  assert.equal(await page.locator('#addTrialButton').getAttribute('aria-disabled'),'true');
+  await capture('research-model-unavailable-local-mock.png');
+  healthMode='ready';
   await page.setViewportSize({width:1440,height:900});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.locator('.research-workspace-link').waitFor();
@@ -146,9 +186,22 @@ try{
   await page.locator('#newChat').click();
   assert.equal(await page.locator('.chat-row').count(),2);
   nextDialogAnswer='Phiên nghiên cứu';
-  await page.locator('.chat-row').first().getByRole('button',{name:/Đổi tên phiên/}).click();
+  await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  const menuBox=await page.locator('#chatActionPopover').boundingBox();
+  const triggerBox=await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).boundingBox();
+  assert.ok(menuBox.x>=0&&menuBox.y>=0&&menuBox.x+menuBox.width<=1440,'Chat action menu stays inside viewport');
+  assert.ok(Math.abs(menuBox.x-triggerBox.x)<250&&Math.abs(menuBox.y-triggerBox.y)<180,'Chat action menu stays anchored to its trigger');
+  await capture('chat-session-menu-desktop-local-mock.png');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#chatActionPopover').isVisible(),false);
+  await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await page.locator('#chatSearch').click();
+  assert.equal(await page.locator('#chatActionPopover').isVisible(),false);
+  await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await page.getByRole('menuitem',{name:/Đổi tên/}).click();
   assert.match(await page.locator('.chat-row').first().innerText(),/Phiên nghiên cứu/);
-  await page.locator('.chat-row').first().getByRole('button',{name:/Ghim phiên/}).click();
+  await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await page.getByRole('menuitem',{name:/Ghim/}).click();
   await page.locator('#chatSearch').fill('nghiên cứu');
   assert.equal(await page.locator('.chat-row').count(),1);
   await page.locator('#chatSearch').fill('không có');
@@ -160,18 +213,28 @@ try{
   assert.equal(await page.locator('.research-workspace-link').isVisible(),true);
   await capture('chat-sidebar-collapsed-research-link-local-mock.png');
   await page.locator('#openSidebar').click();
-  await page.locator('.chat-row').first().getByRole('button',{name:/Xóa phiên/}).click();
+  await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await page.getByRole('menuitem',{name:/Xóa khỏi tab/}).click();
   assert.equal(await page.locator('.chat-row').count(),1);
-  assert.equal(requests.length,5,'Chat management does not call inference');
+  assert.equal(requests.length,6,'Chat management does not call inference');
   await context.addInitScript(()=>sessionStorage.setItem('vinfqa.auth.tab-session',JSON.stringify({access_token:'LOCAL_MOCK_ACCESS',refresh_token:'LOCAL_MOCK_REFRESH',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'11111111-1111-4111-8111-111111111111',email:'mock@example.test'}})));
   const signedPage=await context.newPage();signedPage.on('dialog',dialog=>void dialog.accept());
   await signedPage.goto(origin,{waitUntil:'domcontentloaded'});
   await signedPage.getByRole('button',{name:/Phiên tài khoản/}).first().waitFor();
-  assert.equal(await signedPage.locator('.chat-row').first().locator('.remote-hide').innerText(),'Ẩn');
-  await signedPage.locator('.chat-row').first().getByRole('button',{name:/Ẩn khỏi tab/}).click();
+  await signedPage.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  assert.match(await signedPage.getByRole('menuitem',{name:/Ẩn khỏi tab/}).innerText(),/không xóa trên tài khoản/);
+  if(screenshots)await signedPage.screenshot({path:`${screenshots}/chat-cloud-menu-local-mock.png`,fullPage:true});
+  await signedPage.getByRole('menuitem',{name:/Ẩn khỏi tab/}).click();
   await signedPage.waitForFunction(()=>!document.querySelector('#chatList')?.textContent.includes('Phiên tài khoản'));
   assert.equal(remoteDeleteAttempts,0,'Cloud history is never deleted from this frontend action');
   await signedPage.close();
+  const touchContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await touchContext.route('https://challenges.cloudflare.com/**',route=>route.abort());
+  await touchContext.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
+  const touchPage=await touchContext.newPage();await touchPage.goto(origin,{waitUntil:'domcontentloaded'});
+  await touchPage.locator('.chat-row-action').first().waitFor();
+  assert.equal(await touchPage.locator('.chat-row-action').first().evaluate(node=>getComputedStyle(node).opacity),'1','Touch users can see the ellipsis');
+  await touchContext.close();
   assert.deepEqual(errors,[]);
-  console.log(`Research browser mock PASS: ${requests.length} manual requests; screenshots ${screenshots||'disabled'}`);
+  console.log(`Research browser mock PASS: ${requests.length} manual mock requests; screenshots ${screenshots||'disabled'}`);
 }finally{await browser?.close();await new Promise(ok=>server.close(ok));}

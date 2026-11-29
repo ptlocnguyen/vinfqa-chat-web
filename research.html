@@ -9,53 +9,46 @@
   <meta name="description" content="Research Workspace cho so sánh có kiểm soát trên infographic tổng hợp." />
   <title>Research Workspace · VietInfographicQA</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./assets/styles.css?v=20261128-5" />
-  <link rel="stylesheet" href="./assets/research.css?v=20261128-2" />
+  <link rel="stylesheet" href="./assets/styles.css?v=20261128-6" />
+  <link rel="stylesheet" href="./assets/research.css?v=20261128-3" />
 </head>
 <body class="research-page">
   <header class="research-header">
     <a class="research-brand" href="./index.html" aria-label="VietInfographicQA · về Chat"><span class="brand-mark">V</span><span><strong>VietInfographicQA</strong><small>RESEARCH WORKSPACE</small></span></a>
     <nav class="research-nav" aria-label="Điều hướng chính"><a href="./index.html">Chat</a><a href="./research.html" aria-current="page">Research</a></nav>
-    <div class="research-header-end"><span id="researchGateway" class="research-connection" role="status">Đang kiểm tra Gateway</span><button id="researchTheme" type="button" class="research-icon-button" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối">☼</button></div>
+    <div class="research-header-end"><details id="researchQuotaMenu" class="research-quota-menu"><summary id="researchQuotaMini" aria-label="Chi tiết quota ZeroGPU"><span id="researchQuotaLabel">ZeroGPU --</span><span class="research-quota-track"><i id="researchQuotaFill"></i></span></summary><div class="research-quota-popover"><section id="gpuQuota" data-state="loading" aria-label="Quota ZeroGPU demo"><div class="gpu-quota-label"><span class="gpu-quota-indicator"></span><strong>ZeroGPU demo</strong></div><div class="gpu-quota-data"><strong id="gpuQuotaRemaining">Đang kiểm tra quota…</strong><strong id="gpuQuotaCompact" class="gpu-quota-compact">GPU --</strong><span id="gpuQuotaReset">Đang đọc từ Hugging Face</span></div><div class="gpu-quota-progress" role="progressbar" aria-label="Tỷ lệ quota GPU còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="gpuQuotaBar"></span></div><span id="gpuQuotaUpdated" class="gpu-quota-updated">Chưa có dữ liệu</span><button type="button" id="gpuQuotaRefresh" class="gpu-quota-refresh" aria-label="Làm mới quota GPU">↻</button></section></div></details><div class="research-status"><span id="researchGateway" class="research-connection" role="status">Gateway: đang kiểm tra</span><span id="researchBackend" class="research-connection" role="status">Backend: chưa xác minh</span></div><button id="researchBackendRefresh" type="button" class="research-icon-button" aria-label="Kiểm tra lại backend" title="Kiểm tra lại backend"></button><button id="researchTheme" type="button" class="research-icon-button" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối"></button></div>
   </header>
   <main class="research-main">
-    <section class="research-intro">
-      <div><p class="research-eyebrow">KHÔNG GỬI TỰ ĐỘNG · KHÔNG DÙNG TEST SET</p><h1>So sánh có kiểm soát.</h1><p>Chọn ảnh tổng hợp hoặc tải ảnh của bạn, đặt các lượt thử cạnh nhau và gửi từng lượt bằng xác minh Turnstile riêng.</p></div>
-      <div class="research-intro-note"><strong>Phiên làm việc chỉ trong tab</strong><span>Không lưu vào Supabase. Mỗi lượt suy luận dùng quota ZeroGPU chung. Đáp án tham chiếu và đánh giá là dữ liệu do người dùng kiểm tra, không phải kết quả benchmark.</span></div>
-    </section>
+    <section class="research-intro"><div><h1>Research Workspace</h1><p>So sánh từng lượt suy luận trên cùng bộ ảnh. Không gửi tự động.</p></div><div class="research-toolbar"><details id="researchHelp"><summary aria-label="Giới hạn nghiên cứu">Thông tin</summary><div class="research-menu-panel"><p>Chỉ dùng ảnh tổng hợp hoặc ảnh phù hợp; không dùng tập TEST. Kết quả và đánh giá do bạn kiểm tra, không phải benchmark. SSRC v04 32 và Extended 64/128 dùng backend khác nhau.</p></div></details><details id="researchExportMenu"><summary id="researchExportButton">Xuất</summary><div class="research-menu-panel"><button id="exportResearchJson" type="button">JSON</button><button id="exportResearchCsv" type="button">CSV</button><button id="exportResearchMarkdown" type="button">Markdown</button></div></details></div></section>
+    <p class="research-session-warning">Phiên Research chỉ giữ trong tab, không lưu vào Supabase. Hãy xuất kết quả trước khi rời trang.</p>
     <div id="researchNotice" class="research-notice" role="status" hidden></div>
     <div class="research-grid">
       <section class="research-panel research-inputs" aria-labelledby="researchInputTitle">
-        <div class="research-section-head"><div><span class="research-step">01</span><h2 id="researchInputTitle">Bộ ảnh & thư viện</h2></div><span id="imageCount" class="research-count">0 ảnh</span></div>
-        <p class="research-hint">Ảnh giữ đúng thứ tự. Thay bộ ảnh sẽ xóa kết quả cũ sau khi bạn xác nhận.</p>
-        <div id="sampleLibrary" class="research-library" aria-label="Thư viện infographic tổng hợp"></div>
-        <div id="researchDrop" class="research-drop"><input id="researchFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden /><button id="researchAttach" type="button">＋ Chọn ảnh riêng</button><span>Kéo thả PNG, JPG, WebP · tối đa 4 ảnh · 8 MB/ảnh, tổng 24 MB</span></div>
+        <div class="research-section-head"><div><h2 id="researchInputTitle">Bộ ảnh</h2></div><span id="imageCount" class="research-count">0 ảnh</span></div>
+        <div id="researchDrop" class="research-drop"><input id="researchFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden /><button id="researchAttach" type="button">Tải ảnh lên</button><span>Kéo thả PNG, JPG, WebP · tối đa 4 ảnh · 8 MB/ảnh, tổng 24 MB</span></div>
+        <details id="sampleDisclosure" class="research-samples"><summary>Chọn từ thư viện mẫu · 8 tình huống</summary><div id="sampleLibrary" class="research-library" aria-label="Thư viện infographic tổng hợp"></div></details>
         <div id="researchImages" class="research-image-list" aria-live="polite"></div>
         <p id="imageHashStatus" class="research-hint">SHA-256 được tính trong trình duyệt. File ảnh không nằm trong bản xuất.</p>
       </section>
       <section class="research-panel research-work" aria-labelledby="researchWorkTitle">
-        <div class="research-section-head"><div><span class="research-step">02</span><h2 id="researchWorkTitle">Lượt thử</h2></div><span id="researchCapability" class="research-count">Đang đọc capabilities</span></div>
-        <p class="research-hint">Extended 64↔128 là so sánh token trong cùng backend. SSRC v04 32 ↔ Extended 64/128 là so sánh khác backend; không quy khác biệt kết quả chỉ cho token limit. M7 dùng 96 tokens.</p>
-        <div class="research-actions"><button id="addVariant" type="button">＋ Biến thể câu hỏi</button><button id="addModel" type="button">＋ Model tương thích</button><button id="addToken" type="button">＋ Token cùng backend</button></div>
-        <div id="researchTrials" class="research-trials" aria-live="polite"></div>
+        <div class="research-section-head"><div><h2 id="researchWorkTitle">Lượt thử & kết quả</h2></div><span id="researchCapability" class="research-count">Đang đọc capabilities</span></div>
+        <div class="research-work-toolbar"><p class="research-hint">Mỗi lượt gửi thủ công với Turnstile riêng. So sánh khác backend được đánh dấu trong kết quả.</p><details id="addTrialMenu"><summary id="addTrialButton">Thêm lượt</summary><div class="research-menu-panel"><button id="addVariant" type="button">Biến thể câu hỏi</button><button id="addModel" type="button">Model tương thích</button><button id="addToken" type="button">Token cùng backend</button></div></details></div>
+        <div id="researchEmpty" class="research-empty"><strong>Chưa có bộ ảnh</strong><p>Tải ảnh lên hoặc mở thư viện mẫu ở cột bên trái để bắt đầu so sánh.</p></div>
         <div class="research-verification">
-          <div><strong>Xác minh cho lượt gửi tiếp theo</strong><p id="researchTurnstileStatus" role="status">Mở xác minh khi sẵn sàng chạy một lượt thử.</p></div>
+          <div><strong id="researchVerificationLabel">Xác minh cho lượt tiếp theo</strong><p id="researchTurnstileStatus" role="status">Mở xác minh khi sẵn sàng chạy một lượt thử.</p></div>
           <button id="researchVerify" type="button">Mở Turnstile</button>
           <div id="researchWidget" class="research-widget" hidden></div>
           <button id="researchRetry" type="button" hidden>Thử xác minh lại</button>
         </div>
+        <div id="researchTrials" class="research-trials" aria-live="polite"></div>
       </section>
     </div>
-    <section class="research-panel research-export" aria-labelledby="researchExportTitle">
-      <div class="research-section-head"><div><span class="research-step">03</span><h2 id="researchExportTitle">Xuất minh chứng</h2></div><span>Ảnh chỉ có hash, thứ tự và kích thước</span></div>
-      <p class="research-hint">JSON, CSV và Markdown gồm đáp án, tham chiếu, đánh giá, lỗi và provenance an toàn. Metadata phía trình duyệt có thể chỉnh sửa, không phải bằng chứng bất biến của server.</p>
-      <div class="research-actions"><button id="exportResearchJson" type="button">Tải JSON</button><button id="exportResearchCsv" type="button">Tải CSV</button><button id="exportResearchMarkdown" type="button">Tải Markdown</button></div>
-    </section>
-    <footer class="research-footer">Không gửi dữ liệu cá nhân hoặc nhạy cảm. Mọi lượt inference phải do bạn chủ động bấm Gửi, không chạy song song và không tự thử lại.</footer>
+    <footer class="research-footer">Không gửi dữ liệu cá nhân hoặc nhạy cảm. Không tự chạy song song hay thử lại. Bản xuất không chứa bytes ảnh hoặc credential.</footer>
   </main>
   <dialog id="researchImageViewer" class="research-image-viewer"><div><strong id="researchImageTitle">Ảnh infographic</strong><button id="researchCloseViewer" type="button" aria-label="Đóng ảnh lớn">✕</button></div><img id="researchImageLarge" alt="Infographic phóng lớn" /></dialog>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="./config.js?v=20261122-4"></script>
-  <script type="module" src="./assets/research.js?v=20261128-2"></script>
+  <script type="module" src="./assets/research.js?v=20261128-4"></script>
+  <script src="./assets/quota.js?v=20261127-4"></script>
 </body>
 </html>

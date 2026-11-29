@@ -109,3 +109,10 @@ So sánh Extended 4B 64/128 là thay đổi token limit trong cùng backend. So 
 - Kiểm thử local: `npm test`, `npm run test:browser`. Browser test intercept toàn bộ Gateway/Turnstile để không gọi GPU. Screenshot tại `visual-qa/2026-11-28-research-workspace/` đều là local mock.
 
 Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá đúng/sai là thủ công. Metadata export phía trình duyệt có thể chỉnh sửa và không thay thế provenance server hay đánh giá khoa học trên tập nghiên cứu.
+
+### UX refinement 2026-11-28
+
+- Chat gộp ghim, đổi tên và xóa/ẩn vào menu dấu ba chấm của từng hội thoại. Hội thoại cloud chỉ ẩn khỏi tab; không gọi API xóa trên tài khoản.
+- Research dùng bố cục workspace hai cột, tải ảnh trước, thư viện tám tình huống trong disclosure theo nhóm, menu **Thêm lượt** và **Xuất** trên toolbar. Trạng thái Gateway và backend được đọc riêng; quota dùng lại `assets/quota.js` với một chu kỳ polling trên trang.
+- Ảnh tải lên được kiểm tra trùng nội dung và phân biệt tên trùng giống Chat. Kết quả, thứ tự ảnh, SHA-256, assessment và JSON/CSV/Markdown giữ nguyên contract. Turnstile vẫn cần người dùng xác minh và bấm gửi thủ công cho từng lượt.
+- Browser QA và screenshot tại `visual-qa/2026-11-28-research-ux-refinement/` chỉ dùng mock Gateway và Turnstile, không chứng minh chất lượng mô hình hoặc Siteverify thật sau phát hành.

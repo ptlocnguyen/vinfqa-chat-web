@@ -99,9 +99,10 @@ try{
     await page.waitForFunction(()=>window.__qaTurnstile);
     await page.evaluate(()=>window.__qaTurnstile.callback('LOCAL_MOCK_ONLY'));
   };
+  const waitAccountPopover=()=>page.waitForFunction(()=>{const panel=document.querySelector('.account-menu .disclosure-panel');return panel?.matches(':popover-open')&&getComputedStyle(panel).visibility==='visible';});
   assert.match(await page.locator('#composerFootnote').innerText(),/không lưu vào tài khoản/);
   assert.equal(await page.locator('.topbar-actions > #themeToggle').count(),1);
-  await page.locator('.account-menu > summary').click();await page.locator('#sidebarLogin').waitFor({state:'visible'});
+  await page.locator('.account-menu > summary').click();await waitAccountPopover();await page.locator('#sidebarLogin').waitFor({state:'visible'});await page.locator('#sidebarRegister').waitFor({state:'visible'});
   assert.equal(await page.locator('#sidebarLogin').isVisible(),true);
   assert.equal(await page.locator('#sidebarRegister').isVisible(),true);
   const accountWidth=(await page.locator('.account-menu .disclosure-panel').boundingBox()).width;
@@ -211,7 +212,7 @@ try{
   await page.reload();await page.waitForFunction(()=>document.querySelector('#accountStatus')?.textContent.includes('Người dùng kiểm thử'));
   assert.equal(await page.locator('#sidebarResize').getAttribute('aria-valuenow'),'248');
   assert.match(await page.locator('#composerFootnote').innerText(),/Lịch sử 4B có thể đồng bộ/);
-  await page.locator('.account-menu > summary').click();await page.locator('#sidebarRegister').waitFor({state:'visible'});
+  await page.locator('.account-menu > summary').click();await waitAccountPopover();await page.locator('#sidebarRegister').waitFor({state:'visible'});
   assert.equal(await page.locator('#sidebarLogin').isVisible(),false);
   assert.equal(await page.locator('#sidebarRegister').isVisible(),true);
   if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+'/after-account-signed-in-local-mock.png'});
