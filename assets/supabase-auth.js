@@ -133,8 +133,9 @@ export async function signOut() {
 
 export async function fetchPrivateImage(path, session) {
   if (!authConfigured || !session?.access_token || !session?.user?.id) throw Error('Phiên tài khoản không hợp lệ.');
-  const expected = new RegExp(`^${session.user.id}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(?:png|jpg|webp)$`,'i');
-  if (typeof path !== 'string' || !expected.test(path)) throw Error('Đường dẫn ảnh không hợp lệ.');
+  const legacy = new RegExp(`^${session.user.id}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(?:png|jpg|webp)$`,'i');
+  const imageSet = new RegExp(`^${session.user.id}/[0-9a-f-]{36}/[0-9a-f-]{36}/[1-4]\\.(?:png|jpg|webp)$`,'i');
+  if (typeof path !== 'string' || !(legacy.test(path) || imageSet.test(path))) throw Error('Đường dẫn ảnh không hợp lệ.');
   const encodedPath = path.split('/').map(encodeURIComponent).join('/');
   const response = await fetch(
     `${cfg.SUPABASE_URL.replace(/\/$/,'')}/storage/v1/object/authenticated/${IMAGE_BUCKET}/${encodedPath}`,

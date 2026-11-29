@@ -24,6 +24,7 @@ const state = {
   turnstileEpoch:0,turnstileTheme:'',turnstileNeedsReset:false,turnstileErrorCode:'',
   backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,
   authSession: null,
+  persistenceV3:false,
   supportedTokenLimits: [DEFAULT_MAX_NEW_TOKENS],
   models:uiModelCapabilities(null), imageOperation:0, imageQueue:Promise.resolve(), recallIndex:-1, recallDraft:'', renderedSessionId:null,
 };
@@ -237,30 +238,49 @@ function updateStorageNotice(){
   const footnote=refs.composerFootnote;
   if(!footnote)return;
   const isM7=current()?.modelId===UI_MODEL_IDS.M7;
-  const message=!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.':'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
+  const message=!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
   footnote.replaceChildren(document.createTextNode(message+' Không gửi dữ liệu cá nhân hoặc nhạy cảm.'));
   if(!state.authSession){footnote.append(' ');const link=htmlElement('a','','Đăng nhập');link.href='./login.html';footnote.append(link);}
 }
 function releaseSessionImages(sessions = state.sessions) {
   for (const session of sessions) {
-    for (const image of imagesOf(session)) if (image.url) URL.revokeObjectURL(image.url);
+    for (const image of imagesOf(session)) if (image.url){URL.revokeObjectURL(image.url);image.url='';}
   }
 }
 async function hydratePrivateImages(sessions) {
   if (!state.authSession) return;
   const authSession = state.authSession;
   await Promise.allSettled(sessions.map(async (session) => {
+    if(session.deletePending){session.imageHydrating=false;return;}
     const attachment = session.messages.find((message) => message.attachmentPath);
-    if (!attachment) return;
+    const set=session.imageSet;
+    if (!attachment && !set) return;
+    const loaded=[];
     try {
-      const blob = await fetchPrivateImage(attachment.attachmentPath,authSession);
-      if (sessions !== state.sessions || state.authSession?.access_token !== authSession.access_token) return;
-      const extension = attachment.attachmentPath.split('.').pop() || 'png';
-      const fileName = `Ảnh đã lưu.${extension}`;
-      const file = new File([blob],fileName,{type:blob.type});
-      session.images = [{id:crypto.randomUUID(),file,originalName:file.name,displayName:file.name,sha256:await imageSha256(file),url:URL.createObjectURL(blob)}];
+      const entries=set ? [...(set.images||[])].sort((a,b)=>a.position-b.position) : [{position:1,storage_path:attachment.attachmentPath}];
+      if(set && (set.state!=='ready'||entries.length!==set.expected_count||entries.some((item,index)=>item.position!==index+1)))
+        throw Error('Bộ ảnh đã lưu chưa hoàn chỉnh. Chỉ có thể đọc lịch sử.');
+      if(set && session.imageRestoreExpected && (session.imageRestoreExpected.length!==entries.length||
+        entries.some((item,index)=>item.sha256!==session.imageRestoreExpected[index]?.sha256)))
+        throw Error('Manifest bộ ảnh không nhất quán. Chỉ có thể đọc lịch sử.');
+      for(const [index,item] of entries.entries()){
+        const blob=await fetchPrivateImage(item.storage_path,authSession);
+        const extension=item.storage_path.split('.').pop()||'png';
+        const file=new File([blob],`Ảnh ${index+1} đã lưu.${extension}`,{type:blob.type});
+        const sha256=await imageSha256(file);
+        if(set && (sha256!==item.sha256||blob.size!==item.byte_size||blob.type!==item.mime_type))
+          throw Error(`Ảnh ${index+1} không khớp manifest. Chỉ có thể đọc lịch sử.`);
+        loaded.push({id:crypto.randomUUID(),file,originalName:file.name,displayName:file.name,sha256,url:''});
+      }
+      if (sessions !== state.sessions || state.authSession?.access_token !== authSession.access_token){
+        for(const item of loaded)URL.revokeObjectURL(item.url);return;
+      }
+      session.images=loaded;
+      if(session.id===state.active)for(const item of loaded)item.url=URL.createObjectURL(item.file);
       session.imageStored = true;
-    } finally { session.imageHydrating = false; }
+      session.imageRestoreExpected=null;
+    } catch(error){for(const item of loaded)URL.revokeObjectURL(item.url);session.imageHydrateError=error.message||'Không khôi phục được ảnh riêng tư.';if(set?.state==='ready')session.imageRestoreExpected=null;}
+    finally { session.imageHydrating = false; }
   }));
   if (sessions === state.sessions) render();
 }
@@ -283,21 +303,46 @@ async function loadRemoteHistory() {
     }
     const payload = await response.json();
     if (!response.ok || !Array.isArray(payload.conversations)) throw Error(payload.message || 'Chưa tải được lịch sử.');
+    state.persistenceV3=payload.persistence_v3===true;
     const previousSessions = state.sessions;
     const remoteSessions = payload.conversations.map((conversation) => {
       const messages = Array.isArray(conversation.messages) ? conversation.messages.map((message) => ({
         id:message.id, role:message.role, text:message.content,
         meta:message.role === 'assistant' && message.metadata && typeof message.metadata === 'object' ? message.metadata : null,
         attachmentPath:message.role === 'user' && typeof message.attachment_path === 'string' ? message.attachment_path : '',
+        imageManifest:message.role==='user'&&Array.isArray(message.metadata?.image_manifest)?message.metadata.image_manifest:null,
       })) : [];
       const assistantMeta=messages.find(message=>message.role==='assistant'&&message.meta)?.meta;
-      const historicalModel=assistantMeta?.model_id===UI_MODEL_IDS.M7 ? UI_MODEL_IDS.M7 :
-        (assistantMeta?.inference_mode==='EXTENDED_DEMO' ? UI_MODEL_IDS.EXTENDED : UI_MODEL_IDS.V04);
+      const historicalModel=[UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED,UI_MODEL_IDS.M7].includes(conversation.model_id)
+        ? conversation.model_id : [UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED,UI_MODEL_IDS.M7].includes(assistantMeta?.model_id)
+          ? assistantMeta.model_id : assistantMeta?.inference_mode==='M7_MULTI_IMAGE_DEMO'?UI_MODEL_IDS.M7:
+            assistantMeta?.inference_mode==='EXTENDED_DEMO'?UI_MODEL_IDS.EXTENDED:UI_MODEL_IDS.V04;
+      const knownModel=[UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED,UI_MODEL_IDS.M7].includes(conversation.model_id)||
+        [UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED,UI_MODEL_IDS.M7].includes(assistantMeta?.model_id)||
+        ['SSRC_V04','EXTENDED_DEMO','M7_MULTI_IMAGE_DEMO'].includes(assistantMeta?.inference_mode);
+      const metadataModel=[UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED,UI_MODEL_IDS.M7].includes(assistantMeta?.model_id)?assistantMeta.model_id:
+        assistantMeta?.inference_mode==='M7_MULTI_IMAGE_DEMO'?UI_MODEL_IDS.M7:
+          assistantMeta?.inference_mode==='EXTENDED_DEMO'?UI_MODEL_IDS.EXTENDED:
+            assistantMeta?.inference_mode==='SSRC_V04'?UI_MODEL_IDS.V04:null;
       messages.forEach((message)=>{message.modelId=historicalModel;});
+      const latestAnswer=[...messages].reverse().find(message=>message.role==='assistant');
+      if(latestAnswer)latestAnswer.notice=conversation.image_set?.state==='ready'?'Đã đồng bộ · có ảnh đã lưu':
+        conversation.image_set?.state==='pending'?'Đã đồng bộ văn bản · ảnh đang lưu dở':
+          (conversation.model_id===UI_MODEL_IDS.M7?'Đã đồng bộ · chỉ lưu văn bản':undefined);
       return {
         id:conversation.id, title:conversation.title || 'Cuộc trò chuyện mới', messages,
-        images:[],modelId:historicalModel,
-        remote:true,imageHydrating:messages.some((message) => message.attachmentPath),
+        images:[],modelId:conversation.model_id||historicalModel,
+        maxNewTokens:conversation.max_new_tokens||assistantMeta?.max_new_tokens||32,
+        pinned:conversation.pinned===true,titleVersion:conversation.title_version||0,
+        imageSet:conversation.image_set||null,
+        imageSetId:conversation.image_set?.id||crypto.randomUUID(),
+        imageRestoreExpected:conversation.deletion_state==='pending_cleanup'?null:
+          (messages.find(message=>Array.isArray(message.imageManifest))?.imageManifest||null),
+        remote:true,deletePending:conversation.deletion_state==='pending_cleanup',
+        modelUnverified:!knownModel||Boolean(conversation.model_id&&metadataModel&&conversation.model_id!==metadataModel),
+        historyPartial:Number.isInteger(conversation.messages_total)&&conversation.messages_total>messages.length,
+        imageHydrating:conversation.deletion_state!=='pending_cleanup'&&
+          (messages.some((message) => message.attachmentPath)||Boolean(conversation.image_set)),
       };
     });
     releaseSessionImages(previousSessions);
@@ -313,7 +358,7 @@ async function loadRemoteHistory() {
 function addSession() {
   state.imageOperation++;
   state.chatSearch='';if(refs.chatSearch)refs.chatSearch.value='';
-  const session = { id: crypto.randomUUID(), title: 'Cuộc trò chuyện mới', messages: [], images: [], modelId:UI_MODEL_IDS.V04, maxNewTokens:32, draft:'', imageStored:false, imageSavePreference:false };
+  const session = { id: crypto.randomUUID(), title: 'Cuộc trò chuyện mới', messages: [], images: [], modelId:UI_MODEL_IDS.V04, maxNewTokens:32, draft:'', imageStored:false, imageSavePreference:false,imageSetId:crypto.randomUUID() };
   state.sessions.unshift(session);
   while (state.sessions.length > MAX_SESSIONS) {
     const removed = state.sessions.pop();
@@ -346,9 +391,10 @@ function openChatActionMenu(session,trigger){
   if(chatMenuTrigger===trigger){closeChatActionMenu(true);return;}
   closeChatActionMenu();chatMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');chatActionMenu.replaceChildren();
   for(const [label,handler] of [
-    [session.pinned?'Bỏ ghim (chỉ trong tab)':'Ghim (chỉ trong tab)',()=>{session.pinned=!session.pinned;renderSidebar();}],
-    ['Đổi tên (chỉ trong tab)',()=>renameSession(session)],
+    ...(!session.deletePending?[[`${session.pinned?'Bỏ ghim':'Ghim'}${session.remote&&!state.persistenceV3?' (chỉ trong tab)':''}`,()=>void setSessionPin(session,!session.pinned)],
+      [session.remote&&!state.persistenceV3?'Đổi tên (chỉ trong tab)':'Đổi tên',()=>void renameSession(session)]]:[]),
     [session.remote?'Ẩn khỏi tab · không xóa trên tài khoản':'Xóa khỏi tab',()=>deleteSession(session)],
+    ...(session.remote&&state.persistenceV3?[[session.deletePending?'Hoàn tất xóa đang chờ':'Xóa vĩnh viễn khỏi tài khoản',()=>void deleteCloudSession(session)]]:[]),
   ]){
     const button=htmlElement('button','chat-action-option',label);button.type='button';button.setAttribute('role','menuitem');button.disabled=state.busy;
     button.onclick=()=>{closeChatActionMenu();handler();};chatActionMenu.append(button);
@@ -372,7 +418,7 @@ function renderSidebar() {
     const item = htmlElement('button', 'chat-item' + (state.active === session.id ? ' active' : ''));
     item.type = 'button'; item.setAttribute('aria-current', state.active === session.id ? 'page' : 'false');
     const chatIcon=htmlElement('span','chat-icon');chatIcon.append(icon('file-text'));
-    item.append(chatIcon, htmlElement('span', 'chat-title', `${session.pinned?'◆ ':''}${session.title}`));
+    item.append(chatIcon, htmlElement('span', 'chat-title', `${session.deletePending?'⏳ ':session.pinned?'◆ ':''}${session.title}`));
     item.onclick = () => { if (!state.busy) { state.imageOperation++;state.active = session.id; resetRecall(); closeSidebar(); render(); setBackendLifecycleStatus('NOT_VERIFIED'); void checkBackendStatus(); } };
     const actions=htmlElement('span','chat-row-actions');
     const menuButton=htmlElement('button','chat-row-action');menuButton.type='button';menuButton.append(icon('ellipsis'));menuButton.title=`Thao tác hội thoại: ${session.title}`;menuButton.setAttribute('aria-label',menuButton.title);menuButton.setAttribute('aria-haspopup','menu');menuButton.setAttribute('aria-expanded','false');menuButton.disabled=state.busy;menuButton.onclick=()=>openChatActionMenu(session,menuButton);actions.append(menuButton);
@@ -380,12 +426,49 @@ function renderSidebar() {
   }
   if(!visible.length)refs.chatList.append(htmlElement('p','chat-search-empty','Không tìm thấy phiên phù hợp.'));
 }
-function renameSession(session){
+async function updateCloudSession(session,changes){
+  const response=await fetch(`${cfg.API_BASE_URL.replace(/\/$/,'')}/history/${encodeURIComponent(session.id)}`,{
+    method:'PATCH',headers:{Authorization:`Bearer ${state.authSession.access_token}`,'Content-Type':'application/json'},
+    body:JSON.stringify({expected_version:session.titleVersion,...changes}),signal:AbortSignal.timeout(15_000),
+  });
+  const result=await response.json();
+  if(!response.ok||result.status!=='OK')throw Error(result.message||'Cập nhật hội thoại thất bại.');
+  session.title=result.conversation.title;session.pinned=result.conversation.pinned;
+  session.titleVersion=result.conversation.title_version;renderSidebar();
+}
+async function setSessionPin(session,pinned){
   if(state.busy)return;
-  const value=prompt('Đổi tên trong tab này (lịch sử tài khoản chưa hỗ trợ cập nhật tên trực tiếp):',session.title);
+  if(session.remote&&state.persistenceV3&&state.authSession){
+    try{await updateCloudSession(session,{pinned});}catch(error){showError(error.message||'Chưa đồng bộ được trạng thái ghim.');}
+  }else{session.pinned=pinned;renderSidebar();}
+}
+async function renameSession(session){
+  if(state.busy)return;
+  const value=prompt(session.remote&&state.persistenceV3?'Đổi tên hội thoại trên tài khoản:':'Đổi tên trong tab này:',session.title);
   if(value===null)return;
   const title=value.trim();if(!title||title.length>100){showError('Tên phiên phải dài 1–100 ký tự.');return;}
-  session.title=title;renderSidebar();
+  if(session.remote&&state.persistenceV3&&state.authSession){
+    try{await updateCloudSession(session,{title});}catch(error){showError(error.message||'Chưa đồng bộ được tên hội thoại.');}
+  }else{session.title=title;renderSidebar();}
+}
+async function deleteCloudSession(session){
+  if(state.busy||!state.authSession||!state.persistenceV3)return;
+  if(!session.deletePending&&!confirm('Xóa vĩnh viễn hội thoại và ảnh đã lưu khỏi tài khoản.'))return;
+  try{
+    const response=await fetch(`${cfg.API_BASE_URL.replace(/\/$/,'')}/history/${encodeURIComponent(session.id)}`,{
+      method:'DELETE',headers:{Authorization:`Bearer ${state.authSession.access_token}`},signal:AbortSignal.timeout(30_000),
+    });
+    const result=await response.json();
+    if(result.status!=='DELETE_COMPLETED'||!response.ok){
+      if(result.status==='DELETE_PENDING')session.deletePending=true;
+      showError(result.status==='DELETE_PENDING'?'Đã đánh dấu chờ xóa; ảnh chưa được dọn hết. Hãy thử hoàn tất xóa sau.':(result.message||'Xóa hội thoại thất bại.'));
+      render();
+      return;
+    }
+    releaseSessionImages([session]);state.sessions=state.sessions.filter(item=>item!==session);
+    if(state.active===session.id)state.active=state.sessions[0]?.id||null;
+    if(!state.sessions.length)addSession();else render();
+  }catch{showError('Chưa xác minh được kết quả xóa. Tải lại lịch sử trước khi thử tiếp.');}
 }
 function deleteSession(session){
   if(state.busy)return;
@@ -399,6 +482,11 @@ function render() {
   renderSidebar();
   const session = current();
   const sessionChanged=state.renderedSessionId!==state.active;
+  if(sessionChanged){
+    const previous=state.sessions.find(item=>item.id===state.renderedSessionId);
+    if(previous)releaseSessionImages([previous]);
+    for(const image of imagesOf(session))if(image.file&&!image.url)image.url=URL.createObjectURL(image.file);
+  }
   const followBottom=sessionChanged||refs.messages.scrollHeight-refs.messages.scrollTop-refs.messages.clientHeight<120;
   const previousScrollTop=refs.messages.scrollTop;
   state.renderedSessionId=state.active;
@@ -408,6 +496,7 @@ function render() {
   refs.messages.classList.toggle('active', session.messages.length > 0);
   for(const panel of refs.messages.querySelectorAll('.message-actions:popover-open'))panel.hidePopover();
   refs.messages.replaceChildren();
+  if(session.historyPartial)refs.messages.append(htmlElement('div','session-image-missing','Chỉ tải 100 tin nhắn gần nhất; hội thoại cũ hơn vẫn ở trên tài khoản.'));
   if (sessionLocked(session)) refs.messages.append(createSessionImageNode(session));
   for (const msg of session.messages) refs.messages.append(createMessageNode(msg));
   syncModelControls();
@@ -479,9 +568,9 @@ function syncTokenControls() {
 function createSessionImageNode(session) {
   const images=imagesOf(session);
   if (!images.length) {
-    const text = session.imageHydrating
+    const text = session.deletePending?'Hội thoại đang chờ dọn ảnh và xóa vĩnh viễn. Dùng menu ba chấm để hoàn tất.' : session.imageHydrating
       ? 'Đang tải ảnh riêng tư của cuộc trò chuyện…'
-      : 'Ảnh của cuộc trò chuyện này không được lưu. Hãy tạo cuộc trò chuyện mới để tiếp tục hỏi trên một ảnh khác.';
+      : (session.imageHydrateError|| (session.imageRestoreExpected ? 'Ảnh chưa được lưu. Chọn lại đúng bộ ảnh gốc theo thứ tự để tiếp tục.' : 'Ảnh của cuộc trò chuyện này không được lưu và không có manifest xác minh. Hãy tạo cuộc trò chuyện mới để tiếp tục.'));
     return htmlElement('div','session-image-missing',text);
   }
   const disclosure=htmlElement('details','session-gallery-disclosure');
@@ -570,11 +659,14 @@ function openImageViewer(session = current(),index=0) {
 function syncImageChip() {
   const session = current(); const images=imagesOf(session);const exists = images.length>0; const locked = sessionLocked(session);
   refs.imageChip.hidden = !exists || locked;
-  refs.attachButton.hidden = locked;
-  refs.inputHint.hidden = locked;
+  const restoring=locked&&!exists&&Array.isArray(session.imageRestoreExpected);
+  refs.attachButton.hidden = locked&&!restoring;
+  refs.inputHint.hidden = locked&&!restoring;
   refs.sessionLock.hidden = !locked || !exists;
-  refs.saveImageOption.hidden = !state.authSession || locked || !exists;
-  if(currentModel()?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.hidden=true;
+  refs.saveImageOption.hidden = !state.authSession || locked || !exists || (currentModel()?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3);
+  if(currentModel()?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.title='Lưu riêng tư toàn bộ bộ ảnh M7 đã chọn theo đúng thứ tự.';
+  const saveLabel=refs.saveImageOption.querySelector('span');
+  if(saveLabel)saveLabel.textContent=currentModel()?.model_id===UI_MODEL_IDS.M7?'Lưu toàn bộ bộ ảnh vào tài khoản':'Lưu ảnh để tiếp tục sau';
   refs.composer.classList.toggle('image-locked',locked);
   refs.imageChip.replaceChildren();
   if(!exists||locked)return;
@@ -590,14 +682,14 @@ function syncImageChip() {
   });
 }
 function updateSendState() {
-  const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = sessionLocked(session) && !images.length;
+  const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = session.deletePending || session.modelUnverified || (sessionLocked(session) && !images.length);
   const tokenLimitSupported = Boolean(model?.enabled&&model.max_new_tokens.includes(selectedMaxNewTokens()));
   const imageCountReady=Boolean(model&&validateImageCount(model,images.length));
   refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
   refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : 'Gửi câu hỏi';
   refs.question.disabled = state.busy || unavailable;
-  refs.question.placeholder = unavailable ? 'Phiên này không còn ảnh để tiếp tục' : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.model_id===UI_MODEL_IDS.M7?'Chọn 2–4 ảnh rồi đặt câu hỏi…':'Chọn một ảnh rồi đặt câu hỏi…'));
-  refs.imageInput.disabled = state.busy || sessionLocked(session);
+  refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.model_id===UI_MODEL_IDS.M7?'Chọn 2–4 ảnh rồi đặt câu hỏi…':'Chọn một ảnh rồi đặt câu hỏi…'));
+  refs.imageInput.disabled = state.busy || (sessionLocked(session)&&!session.imageRestoreExpected);
   refs.sampleButton.disabled=state.busy||sessionLocked(session);
   syncTokenControls();
 }
@@ -612,7 +704,21 @@ async function chooseFiles(files,{replace=false}={}) {
   const candidates=Array.from(files||[]);if(!candidates.length)return;
   const session=current();const model=currentModel();const operation=state.imageOperation;
   try {
-    if (sessionLocked(session)) throw Error('Ảnh đã khóa cho phiên này. Hãy tạo cuộc trò chuyện mới để đổi ảnh.');
+    if (sessionLocked(session)&&!session.imageRestoreExpected) throw Error('Ảnh đã khóa cho phiên này. Hãy tạo cuộc trò chuyện mới để đổi ảnh.');
+    if (sessionLocked(session)&&session.imageRestoreExpected){
+      const expected=session.imageRestoreExpected;
+      if(candidates.length!==expected.length)throw Error(`Cần chọn đủ ${expected.length} ảnh gốc theo đúng thứ tự.`);
+      for(const [index,file] of candidates.entries()){
+        await checkImage(file);
+        if(await imageSha256(file)!==expected[index]?.sha256||file.type!==expected[index]?.mime_type||file.size!==expected[index]?.byte_size)
+          throw Error(`Ảnh ${index+1} không khớp manifest đã lưu. Hãy tạo hội thoại mới nếu không còn bộ ảnh gốc.`);
+      }
+      if(current()!==session||state.imageOperation!==operation)return;
+      session.images=disambiguateNames(await Promise.all(candidates.map(async file=>({
+        id:crypto.randomUUID(),file,originalName:file.name,sha256:await imageSha256(file),url:URL.createObjectURL(file),
+      }))));
+      session.imageRestoreExpected=null;session.imageHydrateError='';showError();render();return;
+    }
     if(!model)throw Error('Mã mô hình của phiên không còn được hỗ trợ. Hãy tạo cuộc trò chuyện mới.');const existing=imagesOf(session);
     const baseImages=replace||model.image_max===1?[]:existing;
     if(baseImages.length+candidates.length>model.image_max)throw Error(`Mô hình ${model.label} chỉ nhận tối đa ${model.image_max} ảnh.`);
@@ -681,6 +787,8 @@ function retryLabel(value) {
 }
 async function send() {
   const session = current(); const question = refs.question.value.trim();const images=imagesOf(session);const model=currentModel();
+  if(session?.deletePending){showError('Hội thoại đang chờ xóa; không thể gửi thêm.');return;}
+  if(session?.modelUnverified){showError('Model lịch sử chưa xác minh; hãy tạo hội thoại mới.');return;}
   if(!model){showError('Mã mô hình của phiên không còn được hỗ trợ. Hãy tạo cuộc trò chuyện mới.');return;}
   if (!state.configured || state.busy || !validateImageCount(model,images.length) || !question || !state.turnstileToken) return;
   const isFirstTurn = !sessionLocked(session);
@@ -695,7 +803,8 @@ async function send() {
     sessionExpired = !state.authSession;
   }
   if (isFirstTurn) session.imageSavePreference = Boolean(state.authSession && refs.saveImage.checked);
-  const saveImageRequested = Boolean(model.model_id!==UI_MODEL_IDS.M7&&state.authSession && session.imageSavePreference && !session.imageStored);
+  const saveImageRequested = Boolean(state.authSession && session.imageSavePreference && !session.imageStored &&
+    (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3));
   showError(sessionExpired ? 'Phiên đăng nhập đã hết hạn. Lượt này sẽ không được đồng bộ vào tài khoản.' : '');
   state.busy = true; updateSendState();
   if (!session.messages.length) session.title = question.length > 37 ? question.slice(0,37) + '…' : question;
@@ -720,6 +829,7 @@ async function send() {
       body.append('user_message_id',userMessage.id);
       body.append('assistant_message_id',assistant.id);
       if (saveImageRequested) body.append('save_image','true');
+      if (saveImageRequested&&model.model_id===UI_MODEL_IDS.M7)body.append('image_set_id',session.imageSetId);
     }
     const response = await fetch(cfg.API_BASE_URL.replace(/\/$/,'') + (model.model_id===UI_MODEL_IDS.M7?'/infer-multi':'/infer'), {
       method: 'POST', body,
@@ -762,6 +872,10 @@ async function send() {
     if (payload.image_saved === true) session.imageStored = true;
     if (payload.history_mode === 'LOCAL_ONLY')
       assistant.notice = 'M7: cuộc trò chuyện chỉ được giữ trong tab này; chưa đồng bộ lên tài khoản.';
+    else if (payload.history_mode === 'TEXT_ONLY')
+      assistant.notice = 'Đã đồng bộ văn bản; bộ ảnh chưa được lưu đầy đủ trên tài khoản.';
+    else if(payload.history_saved===true)
+      assistant.notice=session.imageStored?'Đã đồng bộ · có ảnh đã lưu':'Đã đồng bộ · chỉ lưu văn bản';
     else if (state.authSession && payload.history_saved === false)
       showError('Đã nhận câu trả lời nhưng chưa đồng bộ được lượt chat vào tài khoản.');
     else if (saveImageRequested && payload.image_saved === false)
@@ -1076,12 +1190,12 @@ const isFileDrag = (event) => Array.from(event.dataTransfer?.types || []).includ
 refs.composer.addEventListener('dragenter',(event)=>{
   if(!isFileDrag(event))return;
   event.preventDefault();dragDepth+=1;
-  if(!state.busy&&!sessionLocked(current()))refs.composer.classList.add('drag-active');
+  if(!state.busy&&(!sessionLocked(current())||current()?.imageRestoreExpected))refs.composer.classList.add('drag-active');
 });
 refs.composer.addEventListener('dragover',(event)=>{
   if(!isFileDrag(event))return;
   event.preventDefault();
-  event.dataTransfer.dropEffect=!state.busy&&!sessionLocked(current())?'copy':'none';
+  event.dataTransfer.dropEffect=!state.busy&&(!sessionLocked(current())||current()?.imageRestoreExpected)?'copy':'none';
 });
 refs.composer.addEventListener('dragleave',(event)=>{
   if(!isFileDrag(event))return;
@@ -1091,7 +1205,7 @@ refs.composer.addEventListener('drop',(event)=>{
   if(!isFileDrag(event))return;
   event.preventDefault();dragDepth=0;refs.composer.classList.remove('drag-active');
   if(state.busy)return;
-  if(sessionLocked(current())){showError('Mỗi cuộc trò chuyện chỉ dùng một ảnh. Hãy tạo cuộc trò chuyện mới để đổi ảnh.');return;}
+  if(sessionLocked(current())&&!current()?.imageRestoreExpected){showError('Bộ ảnh đã khóa cho cuộc trò chuyện. Hãy tạo hội thoại mới để đổi ảnh.');return;}
   void queueChooseFiles(event.dataTransfer.files);
 });
 document.addEventListener('dragend',()=>{dragDepth=0;refs.composer.classList.remove('drag-active');});

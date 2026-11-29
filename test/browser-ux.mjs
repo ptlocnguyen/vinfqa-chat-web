@@ -119,6 +119,7 @@ try{
     if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+`/after-home-${width}-local-mock.png`});
   }
   await page.setViewportSize({width:1366,height:768});
+  await page.waitForFunction(()=>document.querySelector('#sidebarResize').getAttribute('aria-valuenow')==='264');
   await page.locator('#sidebarResize').focus();await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#sidebarResize').getAttribute('aria-valuenow'),'280');
   await page.locator('#sidebarResize').dblclick();
