@@ -27,6 +27,7 @@ const conversation={id:conversationId,title:'Bốn khu vực',pinned:false,title
     {id:'55555555-5555-4555-8555-555555555555',role:'assistant',content:'85',
       metadata:{model_id:'m7-7b-nb136',inference_mode:'M7_MULTI_IMAGE_DEMO',max_new_tokens:96}},
   ]};
+let writeEnabled=true;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -51,7 +52,7 @@ try{
   await context.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',async route=>{
     const url=new URL(route.request().url());
     let data;
-    if(url.pathname==='/history'&&route.request().method()==='GET')data={status:'OK',persistence_v3:true,conversations:[conversation]};
+    if(url.pathname==='/history'&&route.request().method()==='GET')data={status:'OK',persistence_v3:true,persistence_v3_write:writeEnabled,conversations:[conversation]};
     else if(url.pathname==='/history/'+conversationId&&route.request().method()==='PATCH'){
       const patch=route.request().postDataJSON();
       conversation.title=patch.title||conversation.title;conversation.pinned=patch.pinned??conversation.pinned;
@@ -98,6 +99,11 @@ try{
   await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);
   if(out)await page.screenshot({path:resolve(out,'persistence-mobile-light.png')});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  writeEnabled=false;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#composerFootnote')?.textContent.includes('lượt mới chỉ giữ trong tab'));
+  assert.equal(await page.locator('.chat-item').filter({hasText:'Tên đồng bộ'}).count(),1);
+  writeEnabled=true;
   conversation.image_set=null;
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByText('Chọn lại đúng bộ ảnh gốc').first().waitFor();

@@ -25,6 +25,7 @@ const state = {
   backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,
   authSession: null,
   persistenceV3:false,
+  persistenceV3Write:false,
   supportedTokenLimits: [DEFAULT_MAX_NEW_TOKENS],
   models:uiModelCapabilities(null), imageOperation:0, imageQueue:Promise.resolve(), recallIndex:-1, recallDraft:'', renderedSessionId:null,
 };
@@ -238,7 +239,7 @@ function updateStorageNotice(){
   const footnote=refs.composerFootnote;
   if(!footnote)return;
   const isM7=current()?.modelId===UI_MODEL_IDS.M7;
-  const message=!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
+  const message=!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
   footnote.replaceChildren(document.createTextNode(message+' Không gửi dữ liệu cá nhân hoặc nhạy cảm.'));
   if(!state.authSession){footnote.append(' ');const link=htmlElement('a','','Đăng nhập');link.href='./login.html';footnote.append(link);}
 }
@@ -304,6 +305,7 @@ async function loadRemoteHistory() {
     const payload = await response.json();
     if (!response.ok || !Array.isArray(payload.conversations)) throw Error(payload.message || 'Chưa tải được lịch sử.');
     state.persistenceV3=payload.persistence_v3===true;
+    state.persistenceV3Write=state.persistenceV3&&payload.persistence_v3_write!==false;
     const previousSessions = state.sessions;
     const remoteSessions = payload.conversations.map((conversation) => {
       const messages = Array.isArray(conversation.messages) ? conversation.messages.map((message) => ({
@@ -663,7 +665,7 @@ function syncImageChip() {
   refs.attachButton.hidden = locked&&!restoring;
   refs.inputHint.hidden = locked&&!restoring;
   refs.sessionLock.hidden = !locked || !exists;
-  refs.saveImageOption.hidden = !state.authSession || locked || !exists || (currentModel()?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3);
+  refs.saveImageOption.hidden = !state.authSession || locked || !exists || (currentModel()?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3Write);
   if(currentModel()?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.title='Lưu riêng tư toàn bộ bộ ảnh M7 đã chọn theo đúng thứ tự.';
   const saveLabel=refs.saveImageOption.querySelector('span');
   if(saveLabel)saveLabel.textContent=currentModel()?.model_id===UI_MODEL_IDS.M7?'Lưu toàn bộ bộ ảnh vào tài khoản':'Lưu ảnh để tiếp tục sau';
@@ -804,7 +806,7 @@ async function send() {
   }
   if (isFirstTurn) session.imageSavePreference = Boolean(state.authSession && refs.saveImage.checked);
   const saveImageRequested = Boolean(state.authSession && session.imageSavePreference && !session.imageStored &&
-    (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3));
+    (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3Write));
   showError(sessionExpired ? 'Phiên đăng nhập đã hết hạn. Lượt này sẽ không được đồng bộ vào tài khoản.' : '');
   state.busy = true; updateSendState();
   if (!session.messages.length) session.title = question.length > 37 ? question.slice(0,37) + '…' : question;
