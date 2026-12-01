@@ -3,6 +3,7 @@ import {disambiguateNames,imageSha256} from './image-items.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
+import {gatewayJson,backendStatus} from './platform-api.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
 const $=selector=>document.querySelector(selector);
@@ -20,8 +21,7 @@ async function checkBackendStatus(modelId,force=false){
   state.backendModelId=modelId;const epoch=++state.backendEpoch;
   refs.backend.textContent='Backend: đang kiểm tra';refs.backend.dataset.state='unknown';
   try{
-    const response=await fetch(`${apiBase}/backend-status?model_id=${encodeURIComponent(modelId)}`,{cache:'no-store',signal:AbortSignal.timeout(12_000)});
-    const data=await response.json();if(!response.ok||data.model_id!==modelId)throw Error('BACKEND_STATUS');
+    const data=await backendStatus(apiBase,modelId);
     if(epoch!==state.backendEpoch)return;
     const status=['Ready','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
     refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${status}`;
@@ -33,8 +33,7 @@ async function checkBackendStatus(modelId,force=false){
 async function loadHealth(){
   if(!configured){refs.gateway.textContent='Chưa cấu hình Gateway';refs.gateway.dataset.state='error';note('Thiếu URL Gateway hoặc Turnstile sitekey công khai.','error');return;}
   try{
-    const response=await fetch(`${apiBase}/health`,{cache:'no-store',signal:AbortSignal.timeout(10_000)});
-    const payload=await response.json();
+    const {response,data:payload}=await gatewayJson(apiBase,'/health',10_000);
     if(!response.ok||payload?.status!=='ready'||!Array.isArray(payload.capabilities?.models))throw Error('Gateway chưa công bố model capabilities.');
     state.health=payload;refs.gateway.textContent='Gateway sẵn sàng';refs.gateway.dataset.state='ready';note('');
   }catch{state.health=null;refs.gateway.textContent='Gateway chưa xác minh';refs.gateway.dataset.state='error';note('Không đọc được capabilities từ Gateway. Lượt thử bị khóa; hãy tải lại khi Gateway sẵn sàng.','error');}

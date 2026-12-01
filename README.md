@@ -1,5 +1,11 @@
 # VietInfographicQA Multi-model Chat — GitHub Pages
 
+## Unified Platform (feature branch)
+
+Feature branch `feat/unified-platform-20261201` bổ sung điều hướng Chat / Lab / Models & Research / Admin. `research.html` tiếp tục là Lab, giữ API và hành vi thử nghiệm thủ công. `models.html` đọc danh sách model từ `/health`; trạng thái backend không được suy diễn từ health. `admin.html` cần đăng nhập và chỉ hiển thị dữ liệu sau khi Gateway kiểm tra quyền server-side. Không có request inference hay wake tự động từ các trang mới. Admin đang ở chế độ chỉ đọc; runtime logs không được đưa ra browser. Đây là source phát triển local, chưa phải mốc production.
+
+Chạy `npm test` và `npm run test:browser` để kiểm tra mock; browser tests dùng Chrome qua Playwright. CI trên feature branch chạy cả hai. Trang mới không công bố benchmark hay kết quả nghiên cứu chưa được xác minh.
+
 Frontend HTML/CSS/JavaScript thuần cho SSRC v04, Extended 4B và M7 7B multi-image. M7 chỉ xuất hiện khi capability đã được Gateway xác minh; source frontend không chứa checkpoint hoặc Hugging Face token.
 
 ## Cấu trúc
@@ -22,7 +28,7 @@ Tại thời điểm 2026-11-25, frontend chạy commit `6472c2052a73f58557b35c4
 
 Luồng inference: trình duyệt gửi ảnh, câu hỏi, token Turnstile và JWT tùy chọn tới Cloudflare Worker. Worker xác minh và chuyển request tới private Hugging Face Space. Khi người dùng đăng nhập, Worker lưu câu hỏi, câu trả lời và provenance vào Supabase sau inference thành công. Ảnh chỉ được lưu vào bucket private khi người dùng chủ động bật “Lưu ảnh”; mặc định ảnh không được lưu. Lịch sử chat không được gửi làm prompt; ảnh vẫn đi qua Cloudflare/Hugging Face và có thể được Space lưu tạm. Không tải dữ liệu cá nhân hoặc nhạy cảm.
 
-Trong một tab, người dùng chọn hoặc kéo-thả bộ ảnh một lần khi bắt đầu cuộc trò chuyện; các câu tiếp theo tự dùng lại đúng bộ ảnh và thứ tự đó. Ảnh bị khóa sau câu hỏi đầu tiên. M7 hiện chỉ lưu lịch sử trong tab, chưa đồng bộ hội thoại hoặc ảnh nhiều ảnh lên Supabase. Migration Supabase nhiều ảnh chưa được áp dụng; lịch sử S3 một ảnh giữ hành vi cũ.
+Trong một tab, người dùng chọn hoặc kéo-thả bộ ảnh một lần khi bắt đầu cuộc trò chuyện; các câu tiếp theo tự dùng lại đúng bộ ảnh và thứ tự đó. Ảnh bị khóa sau câu hỏi đầu tiên. Persistence v3 đã được áp dụng trên production theo mốc release candidate trước đó: người đăng nhập có thể lưu lịch sử M7; bộ ảnh riêng tư chỉ lưu khi chọn lưu. Khách vẫn giữ lịch sử trong tab. Lịch sử S3 một ảnh giữ hành vi tương thích.
 
 Bộ chọn độ dài mặc định 32 tokens. 32 đi tới SSRC v04; 64/128 đi tới Extended Demo; frontend không tự fallback Extended sang v04. M7 nhận 2–4 ảnh theo thứ tự và dùng cố định 96 tokens.
 

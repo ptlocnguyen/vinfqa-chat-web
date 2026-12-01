@@ -7,19 +7,19 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#0e1117" />
   <meta name="description" content="Research Workspace cho so sánh có kiểm soát trên infographic tổng hợp." />
-  <title>Research Workspace · VietInfographicQA</title>
+  <title>Lab · VietInfographicQA</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/styles.css?v=20261128-6" />
   <link rel="stylesheet" href="./assets/research.css?v=20261128-3" />
 </head>
 <body class="research-page">
   <header class="research-header">
-    <a class="research-brand" href="./index.html" aria-label="VietInfographicQA · về Chat"><span class="brand-mark">V</span><span><strong>VietInfographicQA</strong><small>RESEARCH WORKSPACE</small></span></a>
+    <a class="research-brand" href="./index.html" aria-label="VietInfographicQA · về Chat"><span class="brand-mark">V</span><span><strong>VietInfographicQA</strong><small>LAB · RESEARCH WORKSPACE</small></span></a>
     <nav class="research-nav" aria-label="Điều hướng chính"><a href="./index.html">Chat</a><a href="./research.html" aria-current="page">Research</a></nav>
     <div class="research-header-end"><details id="researchQuotaMenu" class="research-quota-menu"><summary id="researchQuotaMini" aria-label="Chi tiết quota ZeroGPU"><span id="researchQuotaLabel">ZeroGPU --</span><span class="research-quota-track"><i id="researchQuotaFill"></i></span></summary><div class="research-quota-popover"><section id="gpuQuota" data-state="loading" aria-label="Quota ZeroGPU demo"><div class="gpu-quota-label"><span class="gpu-quota-indicator"></span><strong>ZeroGPU demo</strong></div><div class="gpu-quota-data"><strong id="gpuQuotaRemaining">Đang kiểm tra quota…</strong><strong id="gpuQuotaCompact" class="gpu-quota-compact">GPU --</strong><span id="gpuQuotaReset">Đang đọc từ Hugging Face</span></div><div class="gpu-quota-progress" role="progressbar" aria-label="Tỷ lệ quota GPU còn lại" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="gpuQuotaBar"></span></div><span id="gpuQuotaUpdated" class="gpu-quota-updated">Chưa có dữ liệu</span><button type="button" id="gpuQuotaRefresh" class="gpu-quota-refresh" aria-label="Làm mới quota GPU">↻</button></section></div></details><div class="research-status"><span id="researchGateway" class="research-connection" role="status">Gateway: đang kiểm tra</span><span id="researchBackend" class="research-connection" role="status">Backend: chưa xác minh</span></div><button id="researchBackendRefresh" type="button" class="research-icon-button" aria-label="Kiểm tra lại backend" title="Kiểm tra lại backend"></button><button id="researchTheme" type="button" class="research-icon-button" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối"></button></div>
   </header>
   <main class="research-main">
-    <section class="research-intro"><div><h1>Research Workspace</h1><p>So sánh từng lượt suy luận trên cùng bộ ảnh. Không gửi tự động.</p></div><div class="research-toolbar"><details id="researchHelp"><summary aria-label="Giới hạn nghiên cứu">Thông tin</summary><div class="research-menu-panel"><p>Chỉ dùng ảnh tổng hợp hoặc ảnh phù hợp; không dùng tập TEST. Kết quả và đánh giá do bạn kiểm tra, không phải benchmark. SSRC v04 32 và Extended 64/128 dùng backend khác nhau.</p></div></details><details id="researchExportMenu"><summary id="researchExportButton">Xuất</summary><div class="research-menu-panel"><button id="exportResearchJson" type="button">JSON</button><button id="exportResearchCsv" type="button">CSV</button><button id="exportResearchMarkdown" type="button">Markdown</button></div></details></div></section>
+    <section class="research-intro"><div><h1>Lab</h1><p>So sánh từng lượt suy luận trên cùng bộ ảnh. Không gửi tự động.</p></div><div class="research-toolbar"><details id="researchHelp"><summary aria-label="Giới hạn nghiên cứu">Thông tin</summary><div class="research-menu-panel"><p>Chỉ dùng ảnh tổng hợp hoặc ảnh phù hợp; không dùng tập TEST. Kết quả và đánh giá do bạn kiểm tra, không phải benchmark. SSRC v04 32 và Extended 64/128 dùng backend khác nhau.</p></div></details><details id="researchExportMenu"><summary id="researchExportButton">Xuất</summary><div class="research-menu-panel"><button id="exportResearchJson" type="button">JSON</button><button id="exportResearchCsv" type="button">CSV</button><button id="exportResearchMarkdown" type="button">Markdown</button></div></details></div></section>
     <p class="research-session-warning">Phiên Research chỉ giữ trong tab, không lưu vào Supabase. Hãy xuất kết quả trước khi rời trang.</p>
     <div id="researchNotice" class="research-notice" role="status" hidden></div>
     <div class="research-grid">
@@ -50,5 +50,7 @@
   <script src="./config.js?v=20261122-4"></script>
   <script type="module" src="./assets/research.js?v=20261128-4"></script>
   <script src="./assets/quota.js?v=20261127-4"></script>
+  <link rel="stylesheet" href="./assets/platform.css" />
+  <script src="./assets/platform-nav.js" defer></script>
 </body>
 </html>

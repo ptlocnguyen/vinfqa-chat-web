@@ -6,6 +6,7 @@ import {icon,setIcon} from './lucide-icons.mjs';
 import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.mjs';
 import {recallQuestion} from './question-recall.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
+import {gatewayJson,backendStatus} from './platform-api.mjs';
 
 const cfg = window.VINFQA_PUBLIC_CONFIG || {};
 const $ = (selector) => document.querySelector(selector);
@@ -929,9 +930,7 @@ async function checkBackendStatus() {
   const requestedModelId=model.model_id;
   state.backendStatusBusy=true;
   try {
-    const url=new URL(cfg.API_BASE_URL.replace(/\/$/,'')+'/backend-status');url.searchParams.set('model_id',requestedModelId);
-    const response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(BACKEND_STATUS_TIMEOUT_MS)});
-    const data=await response.json();if(!response.ok||data.model_id!==requestedModelId)throw Error('backend status unavailable');
+    const data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS);
     const status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
     if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus(status,data.backend?.checked_at);else state.backendStatusQueued=true;
     if(status==='Starting')state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),20_000);
@@ -954,10 +953,7 @@ async function checkService(resetAttempts = false) {
   if (resetAttempts) state.healthAttempt = 0;
   clearTimeout(state.healthTimer);
   try {
-    const response = await fetch(cfg.API_BASE_URL.replace(/\/$/,'')+'/health', {
-      cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(HEALTH_TIMEOUT_MS),
-    });
-    const data = await response.json();
+    const {response,data} = await gatewayJson(cfg.API_BASE_URL,'/health',HEALTH_TIMEOUT_MS);
     const ready = response.ok && data.status === 'ready';
     state.supportedTokenLimits = readSupportedTokenLimits(data,cfg.EXTENDED_DEMO_UI_ENABLED === true);
     state.models=uiModelCapabilities(data);

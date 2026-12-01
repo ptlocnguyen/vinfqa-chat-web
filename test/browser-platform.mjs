@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+
+const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
+const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  const file=resolve(root,'.'+path);
+  if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}
+  try{res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(await readFile(file));}
+  catch{res.writeHead(404).end();}
+});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+const base=`http://127.0.0.1:${server.address().port}`;
+const screenshots=process.env.VISUAL_QA_DIR;
+if(screenshots)await mkdir(screenshots,{recursive:true});
+let browser;
+try{
+  browser=await chromium.launch({channel:'chrome',headless:true});
+  const page=await browser.newPage({viewport:{width:1365,height:860}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  let adminStatus=403;let wakeCalls=0;
+  await page.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ready',capabilities:{models:[
+      {model_id:'s3-v04-4b',enabled:true,max_new_tokens:[32]},
+      {model_id:'s3-extended-4b',enabled:true,max_new_tokens:[64,128]},
+      {model_id:'m7-7b-nb136',enabled:false,max_new_tokens:[96]},
+    ],max_new_tokens:[32,64,128]}})});
+    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'configured',quota:{status:'available',remaining_seconds:200},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}}}):'{}'});
+    if(path==='/admin/backend/wake'){
+      wakeCalls++;assert.equal(route.request().method(),'POST');
+      const modelId=route.request().postDataJSON().model_id;
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'OK',model_id:modelId,backend:{status:'Ready'}})});
+    }
+    return route.abort();
+  });
+  await page.goto(`${base}/models.html`);
+  await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
+  assert.equal(await page.locator('#modelCards article').count(),3);
+  assert.equal(await page.locator('#modelCards').getByText('M7 QLoRA 7B').count(),1);
+  await page.getByRole('link',{name:'Admin'}).click();
+  await page.getByText('Cần đăng nhập').waitFor();
+  assert.equal(await page.locator('#adminContent').isVisible(),false);
+  await page.evaluate(()=>sessionStorage.setItem('vinfqa.auth.tab-session',JSON.stringify({access_token:'fixture.jwt',refresh_token:'fixture-refresh',expires_at:Math.floor(Date.now()/1000)+3600})));
+  await page.reload();await page.getByText('không có quyền Admin').waitFor();
+  adminStatus=200;await page.reload();await page.getByText('Đã xác minh quyền Admin').waitFor();
+  assert.match(await page.locator('#adminBackends').innerText(),/M7 QLoRA 7B: Sleeping/);
+  assert.equal(await page.getByText('200 giây còn lại').count(),1);
+  const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/admin/backend/wake'));
+  await page.getByRole('button',{name:'Đánh thức M7 QLoRA 7B'}).click();await wakeResponse;
+  await page.getByText('Đã xác minh quyền Admin').waitFor();
+  assert.equal(wakeCalls,1);
+  if(screenshots)await page.screenshot({path:`${screenshots}/platform-admin-desktop-mock.png`,fullPage:true});
+  await page.setViewportSize({width:375,height:812});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.getByRole('link',{name:'Models & Research'}).click();
+  await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.getByRole('button',{name:'Chế độ sáng'}).click();
+  assert.equal(await page.locator('html').evaluate(node=>node.classList.contains('theme-light')),true);
+  await page.reload();
+  assert.equal(await page.locator('html').evaluate(node=>node.classList.contains('theme-light')),true);
+  if(screenshots)await page.screenshot({path:`${screenshots}/platform-models-mobile-mock.png`,fullPage:true});
+  assert.deepEqual(errors,[]);
+  console.log('Platform browser mock PASS: model cards, Admin 401/403/200 UI, desktop/mobile; no GPU.');
+}finally{await browser?.close();server.close();}

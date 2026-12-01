@@ -181,7 +181,7 @@ try{
   healthMode='ready';
   await page.setViewportSize({width:1440,height:900});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
-  await page.locator('.research-workspace-link').waitFor();
+  await page.locator('.sidebar .platform-nav a[href="./research.html"]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('.chat-row').length===1);
   await page.locator('#newChat').click();
   assert.equal(await page.locator('.chat-row').count(),2);
