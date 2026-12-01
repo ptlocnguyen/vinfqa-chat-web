@@ -23,15 +23,15 @@ try{
   browser=await chromium.launch({channel:'chrome',headless:true});
   const page=await browser.newPage({viewport:{width:1365,height:860}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  let adminStatus=403;let wakeCalls=0;
+  let adminStatus=403;let wakeCalls=0;let healthStatus='ready';
   await page.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',route=>{
     const path=new URL(route.request().url()).pathname;
-    if(path==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ready',capabilities:{models:[
+    if(path==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:healthStatus,capabilities:{models:[
       {model_id:'s3-v04-4b',enabled:true,max_new_tokens:[32]},
       {model_id:'s3-extended-4b',enabled:true,max_new_tokens:[64,128]},
       {model_id:'m7-7b-nb136',enabled:false,max_new_tokens:[96]},
     ],max_new_tokens:[32,64,128]}})});
-    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'configured',quota:{status:'available',remaining_seconds:200},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}}}):'{}'});
+    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}}}):'{}'});
     if(path==='/admin/backend/wake'){
       wakeCalls++;assert.equal(route.request().method(),'POST');
       const modelId=route.request().postDataJSON().model_id;
@@ -43,6 +43,10 @@ try{
   await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
   assert.equal(await page.locator('#modelCards article').count(),3);
   assert.equal(await page.locator('#modelCards').getByText('M7 QLoRA 7B').count(),1);
+  healthStatus='paused';await page.reload();
+  await page.getByText('Gateway đang tạm dừng').waitFor();
+  assert.equal(await page.getByText('Chưa khả dụng theo Gateway').count(),3);
+  healthStatus='ready';
   await page.getByRole('link',{name:'Admin'}).click();
   await page.getByText('Cần đăng nhập').waitFor();
   assert.equal(await page.locator('#adminContent').isVisible(),false);
@@ -50,6 +54,7 @@ try{
   await page.reload();await page.getByText('không có quyền Admin').waitFor();
   adminStatus=200;await page.reload();await page.getByText('Đã xác minh quyền Admin').waitFor();
   assert.match(await page.locator('#adminBackends').innerText(),/M7 QLoRA 7B: Sleeping/);
+  assert.match(await page.locator('#adminGateway').innerText(),/Gateway: ready/);
   assert.equal(await page.getByText('200 giây còn lại').count(),1);
   const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/admin/backend/wake'));
   await page.getByRole('button',{name:'Đánh thức M7 QLoRA 7B'}).click();await wakeResponse;

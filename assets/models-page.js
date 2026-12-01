@@ -14,7 +14,7 @@ function render(payload){
     const known=MODEL_REGISTRY[model.model_id];
     const card=document.createElement('article');card.className='platform-card';
     addText(card,'h2',known.shortName);
-    addText(card,'span',model.enabled?'Khả dụng theo Gateway':'Chưa khả dụng theo Gateway','platform-pill');
+    addText(card,'span',payload.status==='ready'&&model.enabled?'Khả dụng theo Gateway':'Chưa khả dụng theo Gateway','platform-pill');
     addText(card,'p',`Backbone: ${known.backbone}`);
     addText(card,'p',`Ảnh: ${model.image_min}–${model.image_max} · Giới hạn: ${model.max_new_tokens.join(' / ') || '—'} tokens`);
     addText(card,'p',`Model ID: ${model.model_id}`,'platform-muted');
