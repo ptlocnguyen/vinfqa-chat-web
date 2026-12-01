@@ -187,6 +187,7 @@ try{
   assert.equal(await page.locator('.chat-row').count(),2);
   nextDialogAnswer='Phiên nghiên cứu';
   await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await page.waitForFunction(()=>{const menu=document.querySelector('#chatActionPopover');return Boolean(menu?.style.left&&menu?.style.top);});
   const menuBox=await page.locator('#chatActionPopover').boundingBox();
   const triggerBox=await page.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).boundingBox();
   assert.ok(menuBox.x>=0&&menuBox.y>=0&&menuBox.x+menuBox.width<=1440,'Chat action menu stays inside viewport');
