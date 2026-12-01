@@ -3,12 +3,14 @@ import {disambiguateNames,imageSha256} from './image-items.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
-import {gatewayJson,backendStatus} from './platform-api.mjs';
+import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs';
+import {nextStartupPollMs} from './platform-lifecycle.mjs';
+import {parseResearchArchive,summarizeResearchArchive} from './research-archive.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
 const $=selector=>document.querySelector(selector);
 const refs={gateway:$('#researchGateway'),backend:$('#researchBackend'),notice:$('#researchNotice'),library:$('#sampleLibrary'),images:$('#researchImages'),imageCount:$('#imageCount'),hashStatus:$('#imageHashStatus'),files:$('#researchFiles'),drop:$('#researchDrop'),trials:$('#researchTrials'),capability:$('#researchCapability'),verify:$('#researchVerify'),widget:$('#researchWidget'),retry:$('#researchRetry'),turnstileStatus:$('#researchTurnstileStatus')};
-const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0};
+const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0,backendState:'NOT_VERIFIED',backendTimer:null,startupPolls:0,wakeBusy:false};
 const apiBase=typeof cfg.API_BASE_URL==='string'?cfg.API_BASE_URL.replace(/\/$/,''):'';
 const configured=/^https:\/\//.test(apiBase)&&Boolean(cfg.TURNSTILE_SITE_KEY);
 const models=()=>compatibleModels(state.health,state.images.length);
@@ -16,18 +18,37 @@ const note=(message,type='info')=>{refs.notice.textContent=message;refs.notice.h
 const safeCode=value=>typeof value==='string'&&/^[A-Z0-9_]{2,64}$/.test(value)?value:null;
 const escapeAttribute=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 async function checkBackendStatus(modelId,force=false){
-  if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';return;}
+  if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;state.backendState='NOT_VERIFIED';refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';$('#researchBackendHint').hidden=true;return;}
   if(!force&&state.backendModelId===modelId)return;
+  if(state.backendModelId!==modelId){clearTimeout(state.backendTimer);state.startupPolls=0;state.backendState='NOT_VERIFIED';}
   state.backendModelId=modelId;const epoch=++state.backendEpoch;
   refs.backend.textContent='Backend: đang kiểm tra';refs.backend.dataset.state='unknown';
   try{
     const data=await backendStatus(apiBase,modelId);
     if(epoch!==state.backendEpoch)return;
     const status=['Ready','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    state.backendState=status;$('#researchBackendHint').hidden=status!=='Sleeping';
     refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${status}`;
     refs.backend.dataset.state=status.toLowerCase();
     refs.backend.title=data.backend?.checked_at?`Kiểm tra: ${data.backend.checked_at}`:'Chưa xác minh thời điểm kiểm tra';
-  }catch{if(epoch===state.backendEpoch){refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';}}
+    const delay=nextStartupPollMs(status,state.startupPolls);
+    if(delay){state.startupPolls++;state.backendTimer=setTimeout(()=>void checkBackendStatus(modelId,true),delay);}
+    else if(status!=='Starting')state.startupPolls=0;
+  }catch{if(epoch===state.backendEpoch){state.backendState='NOT_VERIFIED';$('#researchBackendHint').hidden=true;refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';}}
+}
+async function wakeSelectedBackend(){
+  if(state.wakeBusy||state.busy||!configured)return;
+  const modelId=(state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1))?.modelId;
+  if(!modelId)return;
+  if(!state.turnstileToken){note('Xác minh Turnstile để đánh thức backend. Cần xác minh mới trước khi gửi lượt thử.');showVerification();return;}
+  state.wakeBusy=true;$('#researchBackendWake').disabled=true;
+  const token=state.turnstileToken;consumeVerification();
+  try{
+    const backend=await wakeBackend(apiBase,modelId,token);
+    note(`Backend ${backend.status}. Bộ ảnh và các lượt thử được giữ nguyên; đợi Ready rồi xác minh mới để gửi thủ công.`);
+    await checkBackendStatus(modelId,true);
+  }catch{note('Chưa xác minh được yêu cầu đánh thức. Bộ ảnh và câu hỏi được giữ nguyên; không tự gửi lại.','error');await checkBackendStatus(modelId,true);}
+  finally{state.wakeBusy=false;$('#researchBackendWake').disabled=false;}
 }
 
 async function loadHealth(){
@@ -231,6 +252,13 @@ async function runTrial(id){
   const trial=state.trials.find(item=>item.id===id);if(!trial)return;
   if(trial.status!=='NOT_RUN'){note('Lượt đã chạy được giữ nguyên để so sánh. Hãy tạo biến thể mới nếu muốn gửi lại.');return;}
   const validation=validateResearchTrial(trial,state.images,models());if(validation){note(validation,'error');return;}
+  try{
+    const stateNow=await backendStatus(apiBase,trial.modelId);
+    if(stateNow.backend?.status!=='Ready'){
+      state.backendModelId=null;await checkBackendStatus(trial.modelId,true);
+      note(stateNow.backend?.status==='Sleeping'?'Backend đang ngủ. Đánh thức trước, giữ nguyên lượt thử.':'Backend chưa Ready. Giữ nguyên lượt thử và kiểm tra lại trạng thái.','error');return;
+    }
+  }catch{note('Chưa xác minh được backend. Lượt thử chưa gửi; hãy kiểm tra lại trạng thái.','error');return;}
   if(!state.turnstileToken){note('Xác minh Turnstile trước khi gửi lượt thử.','error');showVerification();return;}
   const packed=makeResearchForm(trial,state.images,state.turnstileToken);if(!packed){note('Không tạo được request hợp lệ.','error');return;}
   consumeVerification();state.busy=true;resetTrial(trial);trial.status='RUNNING';trial.startedAt=new Date().toISOString();renderTrials();note('Đang gửi đúng một request. Không gửi song song hoặc tự thử lại.');
@@ -251,6 +279,58 @@ async function runTrial(id){
 
 function download(type){const data=researchExport(state);let content,mime,extension;if(type==='json'){content=JSON.stringify(data,null,2);mime='application/json';extension='json';}else if(type==='csv'){content=researchCsv(data);mime='text/csv;charset=utf-8';extension='csv';}else{content=researchMarkdown(data);mime='text/markdown;charset=utf-8';extension='md';}const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`vinfqa-research-${new Date().toISOString().slice(0,10)}.${extension}`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
+const ARCHIVE_KEY='vinfqa.lab.archive.v1';
+let archives=[];
+try{const saved=JSON.parse(sessionStorage.getItem(ARCHIVE_KEY)||'[]');if(Array.isArray(saved))archives=saved.slice(0,5).filter(item=>item&&typeof item.id==='string'&&typeof item.title==='string'&&item.title.length<=80&&item.report?.format==='vinfqa-lab-archive-v1'&&Array.isArray(item.report.images)&&item.report.images.length<=4&&Array.isArray(item.report.trials)&&item.report.trials.length<=100);}catch{}
+const saveArchives=()=>{try{sessionStorage.setItem(ARCHIVE_KEY,JSON.stringify(archives));return true;}catch{return false;}};
+function archiveText(parent,tag,value){const node=document.createElement(tag);node.textContent=String(value??'');parent.append(node);return node;}
+function previewArchive(entry){
+  const panel=$('#labArchivePreview');panel.replaceChildren();panel.hidden=false;
+  archiveText(panel,'h3',entry.title);
+  const report=entry.report,stats=summarizeResearchArchive(report);
+  archiveText(panel,'p',`${report.images.length} ảnh theo manifest · ${stats.total} lượt · ${stats.completed} hoàn thành · ${stats.errors} lỗi · ${stats.assessed} đánh giá thủ công`);
+  archiveText(panel,'p',`Đúng ${stats.correct} · Sai ${stats.incorrect} · Một phần ${stats.partial} · Median latency ${stats.median_wall_seconds??'NOT_VERIFIED'} giây`);
+  archiveText(panel,'p','Bản ghi client có thể chỉnh sửa; không phải benchmark hay bằng chứng bất biến. Muốn chạy lại phải tải ảnh gốc và xác minh Turnstile mới.');
+  const scroll=document.createElement('div');scroll.className='table-scroll';const table=document.createElement('table');
+  const head=document.createElement('thead');const row=document.createElement('tr');for(const label of ['Model','Giới hạn','Câu hỏi','Answer','Trạng thái','Đánh giá','Lỗi'])archiveText(row,'th',label);head.append(row);table.append(head);
+  const body=document.createElement('tbody');for(const trial of report.trials){const tr=document.createElement('tr');for(const value of [MODEL_REGISTRY[trial.model_id]?.shortName||trial.model_id,trial.max_new_tokens,trial.question,trial.answer,trial.status,trial.assessment,trial.error_code||'—'])archiveText(tr,'td',value);body.append(tr);}table.append(body);scroll.append(table);panel.append(scroll);
+  archiveText(panel,'p',`SHA-256 ảnh theo thứ tự: ${report.images.map(item=>item.sha256).join(' · ')||'không có ảnh'}`);
+  for(const trial of report.trials){if(trial.provenance){const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent=`Provenance lượt ${trial.id}`;const pre=document.createElement('pre');pre.textContent=JSON.stringify(trial.provenance,null,2);details.append(summary,pre);panel.append(details);}}
+}
+function renderArchives(){
+  const list=$('#labArchiveList');list.replaceChildren();$('#labArchiveCount').textContent=`${archives.length} phiên`;
+  for(const entry of archives){
+    const row=document.createElement('div');row.className='lab-archive-row';archiveText(row,'strong',entry.title);
+    const tools=document.createElement('div');const view=document.createElement('button');view.type='button';view.textContent='Xem';view.onclick=()=>previewArchive(entry);
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Bỏ khỏi tab';remove.onclick=()=>{if(!confirm('Bỏ bản ghi này khỏi tab? File JSON đã xuất không bị xóa.'))return;archives=archives.filter(item=>item.id!==entry.id);saveArchives();renderArchives();$('#labArchivePreview').hidden=true;};
+    tools.append(view,remove);row.append(tools);list.append(row);
+  }
+}
+function addArchive(report,title){
+  if(archives.length>=5){note('Tab đã có 5 bản ghi. Hãy xuất hoặc bỏ một bản ghi trước khi lưu thêm.','error');return;}
+  const entry={id:crypto.randomUUID(),title:title.trim().slice(0,80)||`Phiên ${new Date().toLocaleString('vi-VN')}`,report};
+  archives.push(entry);
+  if(!saveArchives()){archives.pop();note('Không lưu được bản ghi trong tab. Hãy xuất JSON để giữ kết quả.','error');return;}
+  renderArchives();previewArchive(entry);note('Đã lưu bản ghi trong tab. Ảnh không được lưu trong archive.');
+}
+$('#labSaveSession').onclick=()=>{
+  if(state.busy||!state.images.length){note('Cần có bộ ảnh và phiên không đang chạy để lưu bản ghi.','error');return;}
+  addArchive(parseResearchArchive(JSON.stringify(researchExport(state))),$('#labSessionName').value);
+};
+$('#labImportTrigger').onclick=()=>$('#labImportFile').click();
+$('#labImportFile').onchange=async()=>{
+  const file=$('#labImportFile').files?.[0];$('#labImportFile').value='';if(!file)return;
+  try{if(file.size>512_000)throw Error('Tệp JSON vượt quá 512 KB.');addArchive(parseResearchArchive(await file.text()),file.name.replace(/\.json$/i,''));}
+  catch(error){note(error.message||'Không nhập được phiên thử nghiệm.','error');}
+};
+$('#labNewSession').onclick=()=>{
+  if(state.busy||state.loadingImages)return;
+  if((state.images.length||state.trials.length)&&!confirm('Tạo phiên mới sẽ xóa bộ ảnh và lượt thử đang mở trong tab. Hãy lưu bản ghi hoặc xuất trước. Tiếp tục?'))return;
+  clearImages(state.images);state.images=[];state.trials=[];state.scenarioId=null;state.activeTrialId=null;state.backendModelId=null;state.backendState='NOT_VERIFIED';
+  $('#labSessionName').value='';$('#labArchivePreview').hidden=true;refs.hashStatus.textContent='Chọn bộ ảnh hoặc tình huống mẫu để bắt đầu phiên mới.';render();note('Đã tạo phiên mới trong tab.');
+};
+renderArchives();
+
 renderLibrary();render();void loadHealth();
 const attach=$('#researchAttach');attach.prepend(icon('image-plus'));setIcon($('#researchTheme'),'sun');setIcon($('#researchBackendRefresh'),'refresh-cw');setIcon($('#researchCloseViewer'),'x');
 $('#researchVerificationLabel').prepend(icon('shield-alert'));
@@ -266,6 +346,7 @@ for(const menu of [$('#researchQuotaMenu'),$('#researchHelp'),$('#researchExport
 $('#addTrialButton').addEventListener('click',event=>{if(event.currentTarget.getAttribute('aria-disabled')==='true'){event.preventDefault();$('#addTrialMenu').open=false;}});
 for(const id of ['addVariant','addModel','addToken','exportResearchJson','exportResearchCsv','exportResearchMarkdown'])$('#'+id).addEventListener('click',()=>closeResearchMenus());
 $('#researchBackendRefresh').onclick=()=>void checkBackendStatus((state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1))?.modelId,true);
+$('#researchBackendWake').onclick=()=>void wakeSelectedBackend();
 $('#researchAttach').onclick=()=>refs.files.click();refs.files.onchange=()=>void useUploadedFiles(refs.files.files);
 refs.drop.addEventListener('dragover',event=>{event.preventDefault();refs.drop.classList.add('drag-over');});
 refs.drop.addEventListener('dragleave',()=>refs.drop.classList.remove('drag-over'));

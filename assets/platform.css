@@ -14,7 +14,14 @@
 .platform-button{border:1px solid #517b6c;background:#173b32;color:#c9ffe9;border-radius:10px;padding:9px 14px;cursor:pointer}
 .platform-button:focus-visible,.platform-nav a:focus-visible{outline:2px solid #8fe6c1;outline-offset:2px}
 .platform-alert{border:1px solid #876e41;border-radius:12px;padding:12px 16px;color:#f4dcaa}
+.platform-section{margin:16px 0}.platform-section a{color:#82ddb6}.platform-sources{padding-left:1.25rem;display:grid;gap:8px}
+.platform-facts{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.3fr);gap:5px 10px;font-size:.83rem}.platform-facts dt{color:#a9bdcc}.platform-facts dd{margin:0;overflow-wrap:anywhere}
+.platform-events{max-height:260px;overflow:auto;font-size:.78rem}.platform-events p{padding:7px 0;border-top:1px solid #30485a;overflow-wrap:anywhere}
+#adminContent .platform-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.platform-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}.platform-flow span{padding:12px;border-radius:10px;background:#18352e;border:1px solid #376350;text-align:center}.platform-flow span:not(:last-child)::after{content:'→';float:right;color:#93ddc0}
+html.theme-light .platform-flow span{background:#e1f2e9;color:#1b4434}html.theme-light .platform-section a{color:#176e50}
+html.theme-light .platform-facts dt{color:#405968}
 html.theme-light .platform-page{background:#f3f7fa;color:#172b36}html.theme-light .platform-card{background:white;border-color:#c5d5de}html.theme-light .platform-lead,html.theme-light .platform-muted{color:#405968}
 html.theme-light .platform-nav a[aria-current="page"],html.theme-light .platform-nav a:hover{background:#dcefe6;color:#123b2f}html.theme-light .platform-button{background:#dcefe6;color:#123b2f}
 html.theme-light .platform-alert{color:#664b15;background:#fff8e8}html.theme-light .platform-pill{color:#175440;border-color:#6eab92}html.theme-light .platform-card small{color:#405968}
-@media(max-width:680px){.platform-header{align-items:flex-start;flex-direction:column}.platform-nav{width:100%}.platform-nav a{padding:6px 9px}}
+@media(max-width:680px){.platform-header{align-items:flex-start;flex-direction:column}.platform-nav{width:100%}.platform-nav a{padding:6px 9px}.platform-flow{grid-template-columns:1fr}.platform-flow span::after{display:none}}

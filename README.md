@@ -116,6 +116,14 @@ So sánh Extended 4B 64/128 là thay đổi token limit trong cùng backend. So 
 
 Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá đúng/sai là thủ công. Metadata export phía trình duyệt có thể chỉnh sửa và không thay thế provenance server hay đánh giá khoa học trên tập nghiên cứu.
 
+## Unified Platform feature branch — 2026-12-02 (chưa deploy)
+
+- Chat và Lab có thao tác đánh thức backend riêng khi trạng thái `Sleeping`. Mỗi thao tác cần Turnstile hợp lệ; sau đó chỉ thăm dò trạng thái `Starting` theo chu kỳ giới hạn, không gửi lại inference. Câu hỏi và ảnh đang chọn được giữ để người dùng bấm Gửi thủ công sau khi `Ready`.
+- Lab có tối đa năm bản ghi phiên trong `sessionStorage`, xem lại kết quả và thống kê đánh giá thủ công, nhập tệp JSON export hợp lệ, tạo phiên mới, xuất JSON/CSV/Markdown. Bản ghi không chứa bytes ảnh và không đồng bộ tài khoản; SHA-256 giữ thứ tự ảnh. Bản nhập có thể chỉnh sửa, không dùng làm benchmark hoặc quyền chạy lại inference.
+- Models & Research nêu registry, luồng suy luận và giới hạn bằng chứng, kèm liên kết tới model cards Qwen, bài báo QLoRA và ZeroGPU docs. Trạng thái capability chỉ đọc từ `/health`, không suy ra độ chính xác mô hình.
+- Admin cần tài khoản Supabase trong allowlist Gateway; hiển thị quota, lifecycle, revision cấu hình, registry chỉ đọc và nhật ký chẩn đoán tối giản. Nếu chưa cấu hình allowlist thì màn hình từ chối quyền. Không hiển thị credential hay raw runtime logs.
+- Kiểm thử browser dùng Gateway/Turnstile mock và không gọi GPU. Trang này chưa được merge/deploy production; xác minh Siteverify thật, tài khoản Admin thật và khôi phục dữ liệu Supabase production còn ngoài phạm vi kiểm thử local.
+
 ### UX refinement 2026-11-28
 
 - Chat gộp ghim, đổi tên và xóa/ẩn vào menu dấu ba chấm của từng hội thoại. Hội thoại cloud chỉ ẩn khỏi tab; không gọi API xóa trên tài khoản.

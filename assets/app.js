@@ -6,7 +6,8 @@ import {icon,setIcon} from './lucide-icons.mjs';
 import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.mjs';
 import {recallQuestion} from './question-recall.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
-import {gatewayJson,backendStatus} from './platform-api.mjs';
+import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs';
+import {nextStartupPollMs} from './platform-lifecycle.mjs';
 
 const cfg = window.VINFQA_PUBLIC_CONFIG || {};
 const $ = (selector) => document.querySelector(selector);
@@ -23,7 +24,7 @@ const state = {
   configured: /^https:\/\//.test(cfg.API_BASE_URL || '') && Boolean(cfg.TURNSTILE_SITE_KEY), serviceReady: false,
   healthAttempt: 0, healthTimer: null, turnstileStartedAt: 0, turnstileTimer: null,
   turnstileEpoch:0,turnstileTheme:'',turnstileNeedsReset:false,turnstileErrorCode:'',
-  backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,
+  backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,backendState:'NOT_VERIFIED',startupPolls:0,
   authSession: null,
   persistenceV3:false,
   persistenceV3Write:false,
@@ -688,7 +689,7 @@ function updateSendState() {
   const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = session.deletePending || session.modelUnverified || (sessionLocked(session) && !images.length);
   const tokenLimitSupported = Boolean(model?.enabled&&model.max_new_tokens.includes(selectedMaxNewTokens()));
   const imageCountReady=Boolean(model&&validateImageCount(model,images.length));
-  refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
+  refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || state.backendState!=='Ready' || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
   refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : 'Gửi câu hỏi';
   refs.question.disabled = state.busy || unavailable;
   refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.model_id===UI_MODEL_IDS.M7?'Chọn 2–4 ảnh rồi đặt câu hỏi…':'Chọn một ảnh rồi đặt câu hỏi…'));
@@ -793,7 +794,7 @@ async function send() {
   if(session?.deletePending){showError('Hội thoại đang chờ xóa; không thể gửi thêm.');return;}
   if(session?.modelUnverified){showError('Model lịch sử chưa xác minh; hãy tạo hội thoại mới.');return;}
   if(!model){showError('Mã mô hình của phiên không còn được hỗ trợ. Hãy tạo cuộc trò chuyện mới.');return;}
-  if (!state.configured || state.busy || !validateImageCount(model,images.length) || !question || !state.turnstileToken) return;
+  if (!state.configured || state.busy || state.backendState!=='Ready' || !validateImageCount(model,images.length) || !question || !state.turnstileToken) return;
   const isFirstTurn = !sessionLocked(session);
   const maxNewTokens = selectedMaxNewTokens();
   if (!model.enabled||!model.max_new_tokens.includes(maxNewTokens)) {
@@ -845,7 +846,8 @@ async function send() {
       if(payload.backend_status==='Starting')restoreQuestion=true;
       if(Object.hasOwn(BACKEND_STATUS_LABELS,payload.backend_status)) {
         setBackendLifecycleStatus(payload.backend_status,payload.timestamp);
-        if(payload.backend_status==='Starting')state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),20_000);
+        const delay=nextStartupPollMs(payload.backend_status,state.startupPolls);
+        if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}
       }
       if (payload.code === 'EXTENDED_BACKEND_UNAVAILABLE') {
         state.models=state.models.map(item=>item.model_id===UI_MODEL_IDS.EXTENDED?{...item,enabled:false}:item);syncModelControls();syncTokenControls();
@@ -909,6 +911,8 @@ const BACKEND_STATUS_LABELS=Object.freeze({Sleeping:'Backend đang ngủ',Starti
 function setBackendLifecycleStatus(status,checkedAt) {
   if(!refs.backendLifecycleStatus)return;
   const known=Object.hasOwn(BACKEND_STATUS_LABELS,status)?status:'NOT_VERIFIED';
+  state.backendState=known;
+  if(known!=='Starting')state.startupPolls=0;
   refs.backendLifecycleStatus.dataset.state=known==='Ready'?'ready':known==='Starting'?'starting':known==='Sleeping'?'sleeping':known==='Unavailable'?'unavailable':'unknown';
   const menu=document.querySelector('.system-menu');
   if(menu)menu.dataset.state=known==='Ready'&&state.serviceReady?'ready':known==='Starting'||known==='Sleeping'?'starting':known==='Unavailable'||!state.serviceReady?'unavailable':'unknown';
@@ -917,11 +921,28 @@ function setBackendLifecycleStatus(status,checkedAt) {
   const warning=document.querySelector('#backendComposerWarning');
   if(warning){
     warning.hidden=!['Starting','Sleeping','Unavailable'].includes(known);
-    warning.textContent=known==='Sleeping'?'Backend đang ngủ. Gửi yêu cầu để đánh thức; hãy gửi lại thủ công khi backend sẵn sàng.'
+    $('#backendWake').hidden=known!=='Sleeping';
+    $('#backendWarningText').textContent=known==='Sleeping'?'Backend đang ngủ. Đánh thức trước rồi gửi câu hỏi khi Ready.'
       :known==='Starting'?'Backend đang khởi động. Giữ câu hỏi và gửi khi sẵn sàng.'
       :'Backend chưa khả dụng. Vui lòng kiểm tra lại sau.';
   }
+  updateSendState();
 }
+let backendWakeBusy=false;
+$('#backendWake').onclick=async()=>{
+  if(backendWakeBusy||state.busy)return;
+  if(!state.turnstileToken){showError('Xác minh Turnstile để đánh thức backend. Sau đó cần xác minh mới trước khi gửi câu hỏi.');refs.verifyTrigger.click();return;}
+  const modelId=currentModel()?.model_id;
+  if(!modelId)return;
+  backendWakeBusy=true;$('#backendWake').disabled=true;
+  const token=state.turnstileToken;resetChallenge();
+  try{
+    const backend=await wakeBackend(cfg.API_BASE_URL,modelId,token);
+    if(currentModel()?.model_id===modelId){setBackendLifecycleStatus(backend.status,backend.checked_at);const delay=nextStartupPollMs(backend.status,state.startupPolls);if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}}
+    showError(backend.status==='Ready'?'Backend đã sẵn sàng. Xác minh Turnstile mới rồi gửi câu hỏi.':'Đã yêu cầu đánh thức. Câu hỏi và ảnh được giữ nguyên; chờ Ready, xác minh Turnstile mới rồi gửi thủ công.');
+  }catch{showError('Chưa xác minh được yêu cầu đánh thức. Câu hỏi và ảnh vẫn được giữ nguyên; không tự gửi lại.');void checkBackendStatus();}
+  finally{backendWakeBusy=false;$('#backendWake').disabled=false;}
+};
 async function checkBackendStatus() {
   if (!refs.backendLifecycleStatus || document.hidden || !state.configured) return;
   clearTimeout(state.backendStatusTimer);
@@ -933,7 +954,8 @@ async function checkBackendStatus() {
     const data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS);
     const status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
     if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus(status,data.backend?.checked_at);else state.backendStatusQueued=true;
-    if(status==='Starting')state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),20_000);
+    const delay=nextStartupPollMs(status,state.startupPolls);
+    if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}
   } catch {
     if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus('NOT_VERIFIED');
     else state.backendStatusQueued=true;

@@ -1306,6 +1306,7 @@ details[open] > .disclosure-trigger > .lucide-icon:last-child { transform: rotat
 .send-btn { min-width: 40px; width: 40px; min-height: 38px; font-size: 23px; line-height: 1; }
 .backend-composer-warning { margin: 0 0 8px; padding: 9px 12px; border: 1px solid var(--warning); border-radius: 10px; background: var(--panel); color: var(--warning); font-size: 13px; }
 .backend-composer-warning[hidden] { display: none; }
+.backend-composer-warning button{margin-left:8px;padding:5px 9px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer}.backend-composer-warning button[hidden]{display:none}
 .empty-state { justify-content: center; padding-top: 12px; padding-bottom: 12px; }
 .hero-description { max-width: 620px; }
 .topbar-model .version[hidden] { display: none; }
