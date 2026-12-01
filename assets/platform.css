@@ -16,4 +16,5 @@
 .platform-alert{border:1px solid #876e41;border-radius:12px;padding:12px 16px;color:#f4dcaa}
 html.theme-light .platform-page{background:#f3f7fa;color:#172b36}html.theme-light .platform-card{background:white;border-color:#c5d5de}html.theme-light .platform-lead,html.theme-light .platform-muted{color:#405968}
 html.theme-light .platform-nav a[aria-current="page"],html.theme-light .platform-nav a:hover{background:#dcefe6;color:#123b2f}html.theme-light .platform-button{background:#dcefe6;color:#123b2f}
+html.theme-light .platform-alert{color:#664b15;background:#fff8e8}html.theme-light .platform-pill{color:#175440;border-color:#6eab92}html.theme-light .platform-card small{color:#405968}
 @media(max-width:680px){.platform-header{align-items:flex-start;flex-direction:column}.platform-nav{width:100%}.platform-nav a{padding:6px 9px}}
