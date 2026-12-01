@@ -83,6 +83,7 @@ try{
   assert.match(await page.locator('#labArchivePreview').innerText(),/CLIENT_EDITABLE|có thể chỉnh sửa/);
   const imported={format:'vinfqa-research-workspace-v1',images:[{order:1,sha256:'a'.repeat(64),size_bytes:400}],trials:[{id:'1234abcd',model_id:'s3-v04-4b',max_new_tokens:32,question:'Câu hỏi nhập',reference_answer:'10',answer:'11',status:'PASS',assessment:'INCORRECT',wall_seconds:1.2,provenance:{output_tokens:3,verification_status:'VERIFIED',token:'hf_should_not_survive'}}]};
   await page.locator('#labImportFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported))});
+  await page.waitForFunction(()=>document.querySelectorAll('.lab-archive-row').length===2);
   assert.equal(await page.locator('.lab-archive-row').count(),2);
   assert.match(await page.locator('#labArchivePreview').innerText(),/Câu hỏi nhập/);
   assert.equal((await page.locator('#labArchivePreview').innerText()).includes('hf_should_not_survive'),false);
