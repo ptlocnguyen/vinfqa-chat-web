@@ -15,6 +15,7 @@
 .platform-button:focus-visible,.platform-nav a:focus-visible{outline:2px solid #8fe6c1;outline-offset:2px}
 .platform-alert{border:1px solid #876e41;border-radius:12px;padding:12px 16px;color:#f4dcaa}
 .platform-section{margin:16px 0}.platform-section a{color:#82ddb6}.platform-sources{padding-left:1.25rem;display:grid;gap:8px}
+#adminSignIn a{color:#82ddb6}html.theme-light #adminSignIn a{color:#176e50}
 .platform-facts{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.3fr);gap:5px 10px;font-size:.83rem}.platform-facts dt{color:#a9bdcc}.platform-facts dd{margin:0;overflow-wrap:anywhere}
 .platform-events{max-height:260px;overflow:auto;font-size:.78rem}.platform-events p{padding:7px 0;border-top:1px solid #30485a;overflow-wrap:anywhere}
 #adminContent .platform-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}

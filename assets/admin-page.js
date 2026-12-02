@@ -35,7 +35,8 @@ async function wake(modelId){
 }
 async function refresh(){
   const session=await getSession();
-  if(!session?.access_token){status.textContent='Cần đăng nhập để kiểm tra quyền Admin.';return;}
+  if(!session?.access_token){status.textContent='Cần đăng nhập để kiểm tra quyền Admin.';byId('adminSignIn').hidden=false;byId('adminContent').hidden=true;return;}
+  byId('adminSignIn').hidden=true;
   if(!api){status.textContent='Chưa cấu hình Gateway.';return;}
   status.textContent='Đang đọc trạng thái vận hành…';
   try{

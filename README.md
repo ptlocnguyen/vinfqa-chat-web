@@ -123,6 +123,7 @@ Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá
 - Models & Research nêu registry, luồng suy luận và giới hạn bằng chứng, kèm liên kết tới model cards Qwen, bài báo QLoRA và ZeroGPU docs. Trạng thái capability chỉ đọc từ `/health`, không suy ra độ chính xác mô hình.
 - Admin cần tài khoản Supabase trong allowlist Gateway; hiển thị quota, lifecycle, revision cấu hình, registry chỉ đọc và nhật ký chẩn đoán tối giản. Nếu chưa cấu hình allowlist thì màn hình từ chối quyền. Không hiển thị credential hay raw runtime logs.
 - Kiểm thử browser dùng Gateway/Turnstile mock và không gọi GPU. Trang này chưa được merge/deploy production; xác minh Siteverify thật, tài khoản Admin thật và khôi phục dữ liệu Supabase production còn ngoài phạm vi kiểm thử local.
+- Quy trình RC, nghiệm thu tập trung và rollback: `docs/UNIFIED_PLATFORM_RC.md`. Admin hiển thị liên kết đăng nhập cho guest; Worker version ID lấy từ binding Cloudflare sau deploy, còn source SHA chưa được gán nếu lệnh deploy thiếu biến tương ứng.
 
 ### UX refinement 2026-11-28
 
