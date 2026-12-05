@@ -38,7 +38,7 @@
       "adapter_bytes": 95262680,
       "artifact_repo": "ptlocnguyen/vinfqa-combined-e3-private-artifacts",
       "artifact_revision": "43b76237456692968ccbf04334a02d0a0de4e39e",
-      "status": "ARTIFACT_VERIFIED",
+      "status": "SMOKE_VERIFIED",
       "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed",
       "artifact_manifest_sha256": "d87b10ea221a9da8187d485f55965ea5fa1c32eead362378fffa877107d83b21"
     },
@@ -61,7 +61,7 @@
       "adapter_bytes": 95262680,
       "artifact_repo": "ptlocnguyen/vinfqa-combined-e3-private-artifacts",
       "artifact_revision": "43b76237456692968ccbf04334a02d0a0de4e39e",
-      "status": "ARTIFACT_VERIFIED",
+      "status": "SMOKE_VERIFIED",
       "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed",
       "artifact_manifest_sha256": "d87b10ea221a9da8187d485f55965ea5fa1c32eead362378fffa877107d83b21"
     },
