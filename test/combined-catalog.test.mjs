@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {MODEL_REGISTRY,researchCapabilities} from '../assets/model-registry.mjs';
+import {makeResearchForm,checkedResult} from '../assets/research-core.mjs';
+
+const catalog=JSON.parse(await readFile(new URL('../assets/research-registry.v1.json',import.meta.url)));
+const id='q25vl7b-combined-uniform-e3-step9876';
+test('catalog keeps research inventory distinct from Gateway capability',()=>{
+  assert.equal(catalog.registry_version,'research-2026-12-05-v1');
+  assert.equal(catalog.models.filter(item=>item.model_id.startsWith('q25vl7b-nb256-')).length,11);
+  assert.equal(catalog.models.find(item=>item.model_id===id).adapter_sha256,
+    'cbf4855bc3f8fb19a6943c17febeb3cc4064aa3fad5760038c284ebca9f520e3');
+  assert.equal(MODEL_REGISTRY[id].endpoint,'/infer-combined');
+  const paused={status:'ready',capabilities:{models:[{model_id:id,enabled:false,image_min:1,image_max:4,max_new_tokens:[96]}]}};
+  assert.equal(researchCapabilities(paused,2).some(item=>item.model_id===id),false);
+  paused.capabilities.models[0].enabled=true;
+  assert.equal(researchCapabilities(paused,2).find(item=>item.model_id===id).max_new_tokens[0],96);
+});
+test('Combined Lab request remains tab-only and checks output identity',()=>{
+  const file=new File([new Uint8Array([1,2,3])],'one.png',{type:'image/png'});
+  const trial={modelId:id,maxNewTokens:96,question:'Tổng?'};
+  const packet=makeResearchForm(trial,[{file},{file}],'mock-turnstile');
+  assert.equal(packet.endpoint,'/infer-combined');
+  assert.equal(packet.body.getAll('images').length,2);
+  assert.equal(packet.body.get('conversation_id'),null);
+  const payload={status:'INFERENCE_COMPLETED',answer:'42',provenance:{status:'INFERENCE_COMPLETED',
+    inference_mode:'COMBINED_7B_E3',model_id:id,verification_status:'VERIFIED',
+    requested_max_new_tokens:96,max_new_tokens:96,output_tokens:2,image_count:2}};
+  assert.equal(checkedResult(payload,trial,2)?.answer,'42');
+  assert.equal(checkedResult(payload,trial,3),null);
+});

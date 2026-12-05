@@ -40,7 +40,7 @@ export function makeResearchForm(trial,images,turnstileToken){
   if(!model||typeof turnstileToken!=='string'||!turnstileToken)return null;
   const body=new FormData();
   body.append('model_id',trial.modelId);
-  if(model.endpoint==='/infer-multi')images.forEach(image=>body.append('images',image.file,image.file.name));
+  if(model.endpoint==='/infer-multi'||model.endpoint==='/infer-combined')images.forEach(image=>body.append('images',image.file,image.file.name));
   else body.append('image',images[0].file,images[0].file.name);
   body.append('question',trial.question.trim());
   body.append('turnstile',turnstileToken);
@@ -50,13 +50,13 @@ export function makeResearchForm(trial,images,turnstileToken){
 
 export function checkedResult(payload,trial,imageCount){
   const provenance=payload?.provenance;
-  const expectedMode=trial.modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':trial.modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04';
+  const expectedMode=MODEL_REGISTRY[trial.modelId]?.endpoint==='/infer-combined'?'COMBINED_7B_E3':trial.modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':trial.modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04';
   if(payload?.status!=='INFERENCE_COMPLETED'||typeof payload.answer!=='string'||!provenance||
       provenance.verification_status!=='VERIFIED'||provenance.inference_mode!==expectedMode||
       (provenance.model_id!=null&&provenance.model_id!==trial.modelId)||
       provenance.max_new_tokens!==trial.maxNewTokens||provenance.requested_max_new_tokens!==trial.maxNewTokens||
       !Number.isInteger(provenance.output_tokens)||provenance.output_tokens<0||provenance.output_tokens>trial.maxNewTokens||
-      (trial.modelId==='m7-7b-nb136'&&provenance.image_count!==imageCount))return null;
+      ((trial.modelId==='m7-7b-nb136'||MODEL_REGISTRY[trial.modelId]?.endpoint==='/infer-combined')&&provenance.image_count!==imageCount))return null;
   return {answer:payload.answer,provenance:safeProvenance({...provenance,request_id:payload.request_id||provenance.request_id,client_recorded_at:new Date().toISOString()})};
 }
 

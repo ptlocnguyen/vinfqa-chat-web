@@ -50,6 +50,13 @@ try{
   const capture=async name=>{if(!screenshots)return;await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(100);await page.screenshot({path:`${screenshots}/${name}`,fullPage:true});};
   await page.goto(`${origin}/research.html`,{waitUntil:'domcontentloaded'});
   await page.getByText('Gateway sẵn sàng').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#labModel')?.options.length===19);
+  await page.locator('#labBackbone').selectOption('Qwen/Qwen2.5-VL-7B-Instruct');
+  await page.locator('#labStrategy').selectOption('combined_uniform');
+  await page.getByText('1 cấu hình nghiên cứu · 0 có capability inference').waitFor();
+  assert.equal(await page.locator('#labApplyModel').isDisabled(),true);
+  await page.locator('#labStrategy').selectOption('all');
+  await page.locator('#labBackbone').selectOption('all');
   assert.equal(await page.locator('.research-trial').count(),0);
   assert.equal(await page.evaluate(()=>window.__widgetCount),0);
   assert.equal(await page.locator('#researchEmpty').isVisible(),true);

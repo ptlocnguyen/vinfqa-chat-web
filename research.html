@@ -10,7 +10,7 @@
   <title>Lab · VietInfographicQA</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/styles.css?v=20261128-6" />
-  <link rel="stylesheet" href="./assets/research.css?v=20261128-3" />
+  <link rel="stylesheet" href="./assets/research.css?v=20261205-1" />
 </head>
 <body class="research-page">
   <header class="research-header">
@@ -34,6 +34,7 @@
       <section class="research-panel research-work" aria-labelledby="researchWorkTitle">
         <div class="research-section-head"><div><h2 id="researchWorkTitle">Lượt thử & kết quả</h2></div><span id="researchCapability" class="research-count">Đang đọc capabilities</span></div>
         <div class="research-work-toolbar"><p class="research-hint">Mỗi lượt gửi thủ công với Turnstile riêng. So sánh khác backend được đánh dấu trong kết quả.</p><details id="addTrialMenu"><summary id="addTrialButton">Thêm lượt</summary><div class="research-menu-panel"><button id="addVariant" type="button">Biến thể câu hỏi</button><button id="addModel" type="button">Model tương thích</button><button id="addToken" type="button">Token cùng backend</button></div></details></div>
+        <div class="lab-model-filters" aria-label="Bộ lọc cấu hình nghiên cứu"><label>Backbone <select id="labBackbone"></select></label><label>Chiến lược <select id="labStrategy"></select></label><label>Checkpoint <select id="labCheckpoint"></select></label><label>Seed <select id="labSeed"></select></label><label>Model ID <select id="labModel"></select></label><button id="labApplyModel" type="button" disabled>Chọn cho lượt thử</button></div><p id="labModelAvailability" class="research-hint">Catalog nghiên cứu đang tải. Chỉ model được Gateway công bố mới có thể suy luận.</p>
         <div id="researchEmpty" class="research-empty"><strong>Chưa có bộ ảnh</strong><p>Tải ảnh lên hoặc mở thư viện mẫu ở cột bên trái để bắt đầu so sánh.</p></div>
         <div class="research-verification">
           <div><strong id="researchVerificationLabel">Xác minh cho lượt tiếp theo</strong><p id="researchTurnstileStatus" role="status">Mở xác minh khi sẵn sàng chạy một lượt thử.</p></div>
@@ -50,7 +51,7 @@
   <dialog id="researchImageViewer" class="research-image-viewer"><div><strong id="researchImageTitle">Ảnh infographic</strong><button id="researchCloseViewer" type="button" aria-label="Đóng ảnh lớn">✕</button></div><img id="researchImageLarge" alt="Infographic phóng lớn" /></dialog>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="./config.js?v=20261122-4"></script>
-  <script type="module" src="./assets/research.js?v=20261128-4"></script>
+  <script type="module" src="./assets/research.js?v=20261205-1"></script>
   <script src="./assets/quota.js?v=20261127-4"></script>
   <link rel="stylesheet" href="./assets/platform.css" />
   <script src="./assets/platform-nav.js" defer></script>

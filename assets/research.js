@@ -14,6 +14,54 @@ const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,
 const apiBase=typeof cfg.API_BASE_URL==='string'?cfg.API_BASE_URL.replace(/\/$/,''):'';
 const configured=/^https:\/\//.test(apiBase)&&Boolean(cfg.TURNSTILE_SITE_KEY);
 const models=()=>compatibleModels(state.health,state.images.length);
+const catalogFilters=['labBackbone','labStrategy','labCheckpoint','labSeed'];
+const catalogFields=[['backbone','Backbone'],['strategy','Chiến lược'],['epoch','Checkpoint'],['training_seed','Seed']];
+let researchCatalog=null;
+function updateCatalogSelection(){
+  if(!researchCatalog)return;
+  const selected=researchCatalog.models.filter(item=>catalogFields.every(([key],index)=>{
+    const chosen=$('#'+catalogFilters[index]).value;return chosen==='all'||String(item[key])===chosen;
+  }));
+  const available=models(),select=$('#labModel'),previous=select.value;
+  select.replaceChildren();
+  for(const item of selected){
+    const canRun=available.some(model=>model.model_id===item.model_id);
+    select.add(new Option(`${item.model_id} · ${canRun?'Gateway cho phép':'nghiên cứu'}`,item.model_id));
+  }
+  if(selected.some(item=>item.model_id===previous))select.value=previous;
+  const current=selected.find(item=>item.model_id===select.value);
+  const ready=current&&available.some(item=>item.model_id===current.model_id);
+  const trial=state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1);
+  $('#labApplyModel').disabled=!ready||!trial||trial.status!=='NOT_RUN'||state.busy;
+  $('#labModelAvailability').textContent=`${selected.length} cấu hình nghiên cứu · ${selected.filter(item=>available.some(model=>model.model_id===item.model_id)).length} có capability inference từ Gateway. ${current?.status||'Chưa chọn'}; mục nghiên cứu không gửi GPU.`;
+}
+async function loadResearchCatalog(){
+  const label=$('#labModelAvailability');
+  try{
+    const response=await fetch('./assets/research-registry.v1.json',{cache:'no-store'});
+    if(!response.ok)throw Error('CATALOG_UNAVAILABLE');
+    const catalog=await response.json();
+    if(catalog.registry_version!=='research-2026-12-05-v1'||!Array.isArray(catalog.models))throw Error('CATALOG_VERSION_MISMATCH');
+    researchCatalog=catalog;
+    for(let index=0;index<catalogFields.length;index++){
+      const [field,title]=catalogFields[index],select=$('#'+catalogFilters[index]);
+      select.replaceChildren(new Option(`Tất cả ${title.toLowerCase()}`,'all'));
+      for(const value of [...new Set(catalog.models.map(item=>item[field]).filter(value=>value!=null))].sort())
+        select.add(new Option(String(value),String(value)));
+      select.onchange=updateCatalogSelection;
+    }
+    $('#labModel').onchange=updateCatalogSelection;
+    $('#labApplyModel').onclick=()=>{
+      const target=models().find(item=>item.model_id===$('#labModel').value);
+      const trial=state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1);
+      if(!target||!trial||trial.status!=='NOT_RUN'||state.busy)return;
+      trial.modelId=target.model_id;trial.maxNewTokens=target.max_new_tokens[0];resetTrial(trial);
+      state.backendModelId=null;renderTrials();
+    };
+    label.textContent=`Catalog ${catalog.registry_version}: ${catalog.models.length} cấu hình. Chỉ model được Gateway công bố mới chạy.`;
+    updateCatalogSelection();
+  }catch{label.textContent='Catalog nghiên cứu chưa xác minh; inference vẫn chỉ theo Gateway capabilities.';}
+}
 const note=(message,type='info')=>{refs.notice.textContent=message;refs.notice.hidden=!message;refs.notice.dataset.type=type;};
 const safeCode=value=>typeof value==='string'&&/^[A-Z0-9_]{2,64}$/.test(value)?value:null;
 const escapeAttribute=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
@@ -184,6 +232,7 @@ function renderTrials(){
     if(trial.status==='PASS'||trial.status==='ERROR')card.append(resultNode(trial));
     refs.trials.append(card);
   }
+  updateCatalogSelection();
 }
 function resetTrial(trial,clearAssessment=true){Object.assign(trial,{answer:'',status:'NOT_RUN',provenance:null,errorCode:null,httpStatus:null,requestId:null,wallSeconds:null,startedAt:null,completedAt:null});if(clearAssessment){trial.assessment='NOT_ASSESSED';trial.notes='';}}
 function resultNode(trial){
@@ -331,7 +380,7 @@ $('#labNewSession').onclick=()=>{
 };
 renderArchives();
 
-renderLibrary();render();void loadHealth();
+renderLibrary();render();void loadHealth();void loadResearchCatalog();
 const attach=$('#researchAttach');attach.prepend(icon('image-plus'));setIcon($('#researchTheme'),'sun');setIcon($('#researchBackendRefresh'),'refresh-cw');setIcon($('#researchCloseViewer'),'x');
 $('#researchVerificationLabel').prepend(icon('shield-alert'));
 $('#researchExportButton').prepend(icon('download'));$('#addTrialButton').prepend(icon('plus'));$('#researchHelp summary').prepend(icon('info'));$('#sampleDisclosure summary').prepend(icon('chevron-down'));

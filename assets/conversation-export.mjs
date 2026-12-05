@@ -3,6 +3,7 @@ const SAFE_PROVENANCE_KEYS = [
   'selected_branch','elapsed_seconds','possible_truncation','backend_revision','verification_status',
   'status','model_id','image_count','request_id','base_model_id','base_model_revision',
   'adapter_sha256','artifact_revision','input_tokens','error_code','http_status','timestamp','client_recorded_at',
+  'strategy','optimizer_step','protocol_id','registry_version',
 ];
 const SECRET_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi,

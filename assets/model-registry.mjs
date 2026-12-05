@@ -5,12 +5,18 @@ export const MODEL_REGISTRY = Object.freeze({
   [UI_MODEL_IDS.V04]:Object.freeze({shortName:'SSRC v04',backbone:'Qwen3-VL-4B',endpoint:'/infer',imageMin:1,imageMax:1,tokenLimits:[32]}),
   [UI_MODEL_IDS.EXTENDED]:Object.freeze({shortName:'Extended 4B',backbone:'Qwen3-VL-4B',endpoint:'/infer',imageMin:1,imageMax:1,tokenLimits:[64,128]}),
   [UI_MODEL_IDS.M7]:Object.freeze({shortName:'M7 QLoRA 7B',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-multi',imageMin:2,imageMax:4,tokenLimits:[96]}),
+  'q25vl7b-combined-uniform-e3-step9876':Object.freeze({shortName:'Combined Uniform E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_uniform',checkpoint:'E3 · 9876',trainingSeed:null}),
+  'q25vl7b-combined-balanced-e3-step9876':Object.freeze({shortName:'Combined Balanced E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_balanced',checkpoint:'E3 · 9876',trainingSeed:null}),
 });
 
 export function researchCapabilities(healthPayload,imageCount) {
   if(healthPayload?.status!=='ready'||!Array.isArray(healthPayload?.capabilities?.models))return [];
   const advertised=new Map(healthPayload.capabilities.models.map(model=>[model?.model_id,model]));
-  return uiModelCapabilities(healthPayload)
+  const candidates=[...uiModelCapabilities(healthPayload),
+    ...Object.entries(MODEL_REGISTRY).filter(([,item])=>item.endpoint==='/infer-combined')
+      .map(([model_id,item])=>({model_id,label:item.shortName,enabled:advertised.get(model_id)?.enabled===true,
+        image_min:item.imageMin,image_max:item.imageMax,max_new_tokens:[96]}))];
+  return candidates
     .filter(model=>{
       const server=advertised.get(model.model_id);
       return server?.enabled===true&&model.enabled&&Number.isInteger(imageCount)&&validateImageCount(model,imageCount)&&
