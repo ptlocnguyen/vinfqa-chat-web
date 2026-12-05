@@ -1,10 +1,23 @@
 # VietInfographicQA Multi-model Chat — GitHub Pages
 
-## Unified Platform (feature branch)
+## Production snapshot — 2026-12-06
 
-Feature branch `feat/unified-platform-20261201` bổ sung điều hướng Chat / Lab / Models & Research / Admin. `research.html` tiếp tục là Lab, giữ API và hành vi thử nghiệm thủ công. `models.html` đọc danh sách model từ `/health`; trạng thái backend không được suy diễn từ health. `admin.html` cần đăng nhập và chỉ hiển thị dữ liệu sau khi Gateway kiểm tra quyền server-side. Không có request inference hay wake tự động từ các trang mới. Admin đang ở chế độ chỉ đọc; runtime logs không được đưa ra browser. Đây là source phát triển local, chưa phải mốc production.
+- Website: `https://ptlocnguyen.github.io/vinfqa-chat-web/`; frontend commit `d685498990ac1ffab6864a3b32c4813190544f2e`, Pages run `47556313212`.
+- Gateway: Worker `vinfqa-public-gateway`, version `c425e784-eb46-4e33-a1c1-558c0f029b4c`, source commit `b7e8044fcb26578c8ee51b7107c90024818432c0`.
+- Private Extended Space source commit `50008cce0d5e272af2e18272249bab217bbb506d`; runtime fingerprint `b08f4d0edd064d50a9bdbdb767c5f3e3325e56db50c6fa4a0cfb25e6d06a5ae3`.
+- Gateway `/health` reports six online model entries: SSRC v04, Extended 4B, M7 NB136, Combined Uniform E3, Combined Balanced E3 and NB256 Uniform S1. NB256 Uniform S1 is runtime/provenance verified; its production GPU smoke acceptance is still pending a real Turnstile action. Other NB256 arms remain disabled.
+- Local checks: Frontend `npm test` 39/39 after adding the evidence view; Gateway `npm test` 110/110; backend `python -m unittest discover -s tests -v` 48 PASS, 1 Windows symlink test skipped. No GPU inference was run for this documentation/UI update.
+- Gateway quota was read-only checked at 2026-12-06 02:19 Asia/Saigon: 290/300 seconds available. The quota can change; check it before any inference. Free-tier quota is an upstream cap, not unlimited capacity.
 
-Chạy `npm test` và `npm run test:browser` để kiểm tra mock; browser tests dùng Chrome qua Playwright. CI trên feature branch chạy cả hai. Trang mới không công bố benchmark hay kết quả nghiên cứu chưa được xác minh.
+The Model & Research page includes an offline DEV evidence chart based on the locked NB252 summary. It is explicitly exploratory and not a blind TEST result. Four S1 rows reuse historical predictions, whose original archive receipt is marked unverified; the source package and summary member hashes are displayed. Production synthetic smoke results are functional checks, not model-quality metrics.
+
+## Unified Platform
+
+Điều hướng gồm Chat / Lab / Models & Research / Admin. `research.html` là khu thử nghiệm thủ công. `models.html` đọc capability từ `/health` và kết quả offline từ evidence có nguồn; trạng thái backend phải được kiểm tra riêng. `admin.html` yêu cầu đăng nhập và quyền do Gateway kiểm tra server-side. Các trang mới không tự gửi inference. Admin là read-only; không đưa runtime log thô ra browser.
+
+Chạy `npm test` và `npm run test:browser` để kiểm tra mock; browser tests dùng Playwright và không gọi GPU. Trang Models & Research ghi rõ nguồn và giới hạn của metric offline.
+
+Checklist nghiệm thu thủ công production và ảnh mẫu tổng hợp nằm tại [`docs/FINAL_ACCEPTANCE_CHECKLIST.md`](docs/FINAL_ACCEPTANCE_CHECKLIST.md). Checklist không yêu cầu xóa hội thoại thật, không gửi inference tự động và giữ tối thiểu 120 giây quota ZeroGPU dự phòng.
 
 Frontend HTML/CSS/JavaScript thuần cho SSRC v04, Extended 4B và M7 7B multi-image. M7 chỉ xuất hiện khi capability đã được Gateway xác minh; source frontend không chứa checkpoint hoặc Hugging Face token.
 

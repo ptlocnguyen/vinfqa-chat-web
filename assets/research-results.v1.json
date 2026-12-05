@@ -1,0 +1,24 @@
+{
+  "evidence_id": "NB252-FROZEN-MATCHED-DEV-1208",
+  "title": "NB256 · đối chứng matched, 1.208 bước",
+  "metric": "GitHub ANLS",
+  "scale": [0, 1],
+  "evaluation_scope": "DEV_EXPLORATORY_NOT_BLIND",
+  "sample_counts": { "single": 1410, "multi": 882, "macro": 2292 },
+  "source_archive": "vinfqa-252-frozen-matched-dev-full-step001208-20261203T201554563712Z-evidence.zip",
+  "source_archive_sha256": "00e4e0cef9e6342a0dca56e7ef95fdca877a278cc2b2501b45f1bcfaea125d71",
+  "summary_member": "SUMMARY_DEV_EXPLORATORY.csv",
+  "summary_sha256": "1ef0f9ae5117665ce99a31575a2983d84ecad84ff3b7db959d0dd794aed757a3",
+  "caveats": [
+    "Đây là kết quả đánh giá offline trên DEV, mang tính exploratory; không phải TEST mù và không chứng minh khả năng tổng quát hóa.",
+    "Frozen là inference mới trong evidence NB252. Bốn adapter S1 dùng predictions lịch sử được chấm lại bằng scorer cùng báo cáo; receipt ghi original_archive_verified=false cho các archive lịch sử.",
+    "Điểm số offline không phải kết quả inference trực tuyến. Smoke test website xác nhận contract/provenance trên mẫu tổng hợp, không đo chất lượng mô hình."
+  ],
+  "arms": [
+    { "id": "q25vl7b-nb256-frozen", "label": "Frozen", "origin": "NEW_INFERENCE", "single": 0.5384522664953639, "multi": 0.34580416446704615, "macro": 0.44212821548120507 },
+    { "id": "q25vl7b-nb256-single_only_s1-step1208", "label": "Single-only · S1", "origin": "HISTORICAL_PREDICTIONS", "single": 0.6497295439823177, "multi": 0.48829662573049154, "macro": 0.5690130848564047 },
+    { "id": "q25vl7b-nb256-multi_only_s1-step1208", "label": "Multi-only · S1", "origin": "HISTORICAL_PREDICTIONS", "single": 0.5652466879622304, "multi": 0.6525669663364781, "macro": 0.6089068271493543 },
+    { "id": "q25vl7b-nb256-uniform_s1-step1208", "label": "Combined Uniform · S1", "origin": "HISTORICAL_PREDICTIONS", "single": 0.6450812216985425, "multi": 0.6162035203618045, "macro": 0.6306423710301735 },
+    { "id": "q25vl7b-nb256-balanced_s1-step1208", "label": "Combined Balanced · S1", "origin": "HISTORICAL_PREDICTIONS", "single": 0.6320249998659648, "multi": 0.6296576315797462, "macro": 0.6308413157228555 }
+  ]
+}
