@@ -13,6 +13,14 @@ test('server capability is authoritative for M7 availability',()=>{
   assert.equal(validateImageCount(models[2],2),true);assert.equal(validateImageCount(models[2],4),true);
   assert.equal(validateImageCount(models[2],1),false);assert.equal(validateImageCount(models[2],5),false);
 });
+test('Chat exposes only the three approved Combined routes when Gateway advertises them',()=>{
+  const ids=[UI_MODEL_IDS.COMBINED_UNIFORM,UI_MODEL_IDS.COMBINED_BALANCED,UI_MODEL_IDS.NB256_UNIFORM];
+  const models=uiModelCapabilities({capabilities:{max_new_tokens:[32],models:[
+    ...ids.map((model_id,index)=>({model_id,enabled:index!==1,image_min:1,image_max:4,max_new_tokens:[96]})),
+  ]}});
+  for(const id of ids){const model=modelForSession(models,id);assert.ok(model);assert.equal(model.enabled,id!==UI_MODEL_IDS.COMBINED_BALANCED);assert.deepEqual(model.max_new_tokens,[96]);assert.equal(model.image_max,4);}
+  assert.equal(modelForSession(models,'q25vl7b-nb256-balanced_s1-step1208'),null,'other research arms do not become Chat choices');
+});
 test('unknown model IDs fail closed instead of silently selecting v04',()=>{
   const models=uiModelCapabilities(null);
   assert.equal(modelForSession(models,'unknown-model'),null);

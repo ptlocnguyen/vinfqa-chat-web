@@ -1,4 +1,9 @@
-export const UI_MODEL_IDS = Object.freeze({V04:'s3-v04-4b',EXTENDED:'s3-extended-4b',M7:'m7-7b-nb136'});
+export const UI_MODEL_IDS = Object.freeze({
+  V04:'s3-v04-4b',EXTENDED:'s3-extended-4b',M7:'m7-7b-nb136',
+  COMBINED_UNIFORM:'q25vl7b-combined-uniform-e3-step9876',
+  COMBINED_BALANCED:'q25vl7b-combined-balanced-e3-step9876',
+  NB256_UNIFORM:'q25vl7b-nb256-uniform_s1-step1208',
+});
 
 const NB256_MODELS = Object.freeze([
   ['q25vl7b-nb256-frozen','Frozen · NB256','frozen',null],
@@ -35,10 +40,11 @@ export const MODEL_REGISTRY = Object.freeze({
 export function researchCapabilities(healthPayload,imageCount) {
   if(healthPayload?.status!=='ready'||!Array.isArray(healthPayload?.capabilities?.models))return [];
   const advertised=new Map(healthPayload.capabilities.models.map(model=>[model?.model_id,model]));
-  const candidates=[...uiModelCapabilities(healthPayload),
+  const candidates=[...new Map([...uiModelCapabilities(healthPayload),
     ...Object.entries(MODEL_REGISTRY).filter(([,item])=>item.endpoint==='/infer-combined')
       .map(([model_id,item])=>({model_id,label:item.shortName,enabled:advertised.get(model_id)?.enabled===true,
-        image_min:item.imageMin,image_max:item.imageMax,max_new_tokens:[96]}))];
+        image_min:item.imageMin,image_max:item.imageMax,max_new_tokens:[96]}))]
+      .map(model=>[model.model_id,model])).values()];
   return candidates
     .filter(model=>{
       const server=advertised.get(model.model_id);
@@ -76,6 +82,14 @@ export function uiModelCapabilities(healthPayload) {
       image_min:1,image_max:1,max_new_tokens:legacyLimits.filter(value=>value===64||value===128)},
     {model_id:UI_MODEL_IDS.M7,label:'M7 QLoRA 7B · Multi-image',enabled:m7?.enabled === true,
       image_min:2,image_max:4,max_new_tokens:[96],verification_status:m7?.verification_status || 'DISABLED'},
+    ...[
+      UI_MODEL_IDS.COMBINED_UNIFORM,UI_MODEL_IDS.COMBINED_BALANCED,UI_MODEL_IDS.NB256_UNIFORM,
+    ].map(modelId=>{
+      const known=MODEL_REGISTRY[modelId],server=byId.get(modelId);
+      return {model_id:modelId,label:known.shortName,enabled:server?.enabled===true,
+        image_min:known.imageMin,image_max:known.imageMax,max_new_tokens:known.tokenLimits,
+        verification_status:server?.verification_status||'NOT_VERIFIED'};
+    }),
   ];
 }
 

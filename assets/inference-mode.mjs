@@ -13,8 +13,9 @@ export function provenancePresentation(metadata = {}) {
   const isExtended = metadata?.inference_mode === 'EXTENDED_DEMO';
   const isM7 = metadata?.inference_mode === 'M7_MULTI_IMAGE_DEMO';
   const isV04 = metadata?.inference_mode === 'SSRC_V04';
-  const modeLabel = isM7 ? 'M7 Multi-image' : (isExtended ? 'Extended Demo' : (isV04 ? 'SSRC v04' : 'Mode NOT_VERIFIED'));
-  const validLimit = (isM7 && metadata?.max_new_tokens === 96) ||
+  const isCombined = metadata?.inference_mode === 'COMBINED_7B_E3';
+  const modeLabel = isM7 ? 'M7 Multi-image' : (isCombined ? 'Combined 7B' : (isExtended ? 'Extended Demo' : (isV04 ? 'SSRC v04' : 'Mode NOT_VERIFIED')));
+  const validLimit = ((isM7||isCombined) && metadata?.max_new_tokens === 96) ||
     (isExtended && [64,128].includes(metadata?.max_new_tokens)) ||
     (isV04 && metadata?.max_new_tokens === 32);
   const limit = validLimit
@@ -35,6 +36,12 @@ export function provenancePresentation(metadata = {}) {
 
 export function assistantModelLabel(modelId, metadata = {}) {
   if (metadata?.inference_mode === 'M7_MULTI_IMAGE_DEMO' || modelId === 'm7-7b-nb136') return 'M7 QLoRA 7B · Trợ lý multi-image';
+  const combinedLabels={
+    'q25vl7b-combined-uniform-e3-step9876':'Combined Uniform E3',
+    'q25vl7b-combined-balanced-e3-step9876':'Combined Balanced E3',
+    'q25vl7b-nb256-uniform_s1-step1208':'NB256 Uniform S1',
+  };
+  if (metadata?.inference_mode === 'COMBINED_7B_E3' || combinedLabels[modelId]) return `${combinedLabels[metadata?.model_id||modelId]||'Combined'} · Trợ lý multi-image`;
   if (metadata?.inference_mode === 'EXTENDED_DEMO' || modelId === 's3-extended-4b') return 'Qwen3-VL-4B Extended · Trợ lý infographic';
   if (metadata?.inference_mode === 'SSRC_V04' || modelId === 's3-v04-4b') return 'SSRC v04 · Trợ lý infographic';
   return 'Trợ lý VietInfographicQA';

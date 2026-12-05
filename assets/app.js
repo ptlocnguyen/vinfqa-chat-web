@@ -1,6 +1,6 @@
 import {accountLabel, authConfigured, fetchPrivateImage, getSession, signOut} from './supabase-auth.js';
 import {assistantModelLabel,DEFAULT_MAX_NEW_TOKENS,provenanceBranch,provenancePresentation, supportedTokenLimits as readSupportedTokenLimits} from './inference-mode.mjs';
-import {UI_MODEL_IDS,backendForUiChoice,modelGroup,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs';
+import {UI_MODEL_IDS,backendForUiChoice,MODEL_REGISTRY,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs';
 import {conversationMarkdown,exportConversation,safeProvenance} from './conversation-export.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.mjs';
@@ -179,24 +179,17 @@ function setupOverlay(details,panel){
 
 function renderModelChoices(){
   const list=document.querySelector('#modelChoices');if(!list)return;
-  const active=modelGroup(current()?.modelId);
-  const qwen=state.models.find(item=>item.model_id===UI_MODEL_IDS.V04);
-  const extended=state.models.find(item=>item.model_id===UI_MODEL_IDS.EXTENDED);
-  const m7=state.models.find(item=>item.model_id===UI_MODEL_IDS.M7);
-  const choices=[
-    {group:'qwen4b',name:'Qwen3-VL-4B',detail:`Qwen3-VL-4B-Instruct · 1 ảnh · 32 tokens: SSRC v04 · 64/128 tokens: ${extended?.enabled?'Extended Demo':'chưa khả dụng'}`,enabled:Boolean(qwen?.enabled||extended?.enabled)},
-    {group:'m7',name:'M7 QLoRA 7B',detail:'Qwen2.5-VL-7B-Instruct · 2–4 ảnh · 96 tokens',enabled:Boolean(m7?.enabled)},
-  ];
+  const active=current()?.modelId;
+  const choices=state.models.map(model=>({model,name:MODEL_REGISTRY[model.model_id]?.shortName||model.label||model.model_id,
+    detail:`${MODEL_REGISTRY[model.model_id]?.backbone||'Backbone'} · ${model.image_min}–${model.image_max} ảnh · ${model.max_new_tokens.join('/')} tokens`}));
   list.replaceChildren(...choices.map(choice=>{
-    const button=htmlElement('button','model-choice');button.type='button';button.disabled=!choice.enabled;
-    button.dataset.selected=String(choice.group===active);
-    button.setAttribute('aria-pressed',String(choice.group===active));
-    const check=htmlElement('span','model-choice-check');if(choice.group===active)check.append(icon('check'));
-    button.append(htmlElement('span','model-choice-name',choice.name),check,htmlElement('small','',choice.detail+(choice.enabled?'':' · Chưa khả dụng')));
-    button.onclick=()=>{
-      const target=choice.group==='m7'?m7:backendForUiChoice('qwen4b',selectedMaxNewTokens(),state.models)||[qwen,extended].find(item=>item?.enabled);
-      if(target){switchBackend(target.model_id);if(modelGroup(current()?.modelId)===choice.group)document.querySelector('.model-menu').open=false;}
-    };
+    const button=htmlElement('button','model-choice');button.type='button';button.disabled=!choice.model.enabled;
+    const selected=choice.model.model_id===active;
+    button.dataset.selected=String(selected);
+    button.setAttribute('aria-pressed',String(selected));
+    const check=htmlElement('span','model-choice-check');if(selected)check.append(icon('check'));
+    button.append(htmlElement('span','model-choice-name',choice.name),check,htmlElement('small','',`${choice.detail} · ${choice.model.enabled?'Khả dụng theo Gateway':'Chưa khả dụng'}`));
+    button.onclick=()=>{if(choice.model.enabled&&switchBackend(choice.model.model_id))document.querySelector('.model-menu').open=false;};
     return button;
   }));
   document.querySelector('.model-menu')?.dispatchEvent(new Event('vinfqa:overlay-resize'));
@@ -212,7 +205,12 @@ const current = () => state.sessions.find((s) => s.id === state.active);
 const sessionLocked = (session) => Boolean(session?.messages?.some((message) => message.role === 'user'));
 const imagesOf = (session) => Array.isArray(session?.images) ? session.images : (session?.file ? [{id:session.id,file:session.file,url:session.url}] : []);
 const currentModel = () => modelForSession(state.models,current()?.modelId || UI_MODEL_IDS.V04);
-const selectedMaxNewTokens = () => currentModel()?.model_id === UI_MODEL_IDS.M7 ? 96 : Number(refs.tokenInputs.find((input) => input.checked)?.value || DEFAULT_MAX_NEW_TOKENS);
+const selectedMaxNewTokens = () => {
+  const model=currentModel();
+  return [UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED].includes(model?.model_id)
+    ? Number(refs.tokenInputs.find(input=>input.checked)?.value||DEFAULT_MAX_NEW_TOKENS)
+    : Number(model?.max_new_tokens?.[0]||DEFAULT_MAX_NEW_TOKENS);
+};
 function showError(message = '') {
   refs.error.textContent = message;
   refs.error.hidden = !message;
@@ -240,8 +238,8 @@ function updateAccountUI() {
 function updateStorageNotice(){
   const footnote=refs.composerFootnote;
   if(!footnote)return;
-  const isM7=current()?.modelId===UI_MODEL_IDS.M7;
-  const message=!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
+  const model=currentModel();const isM7=model?.model_id===UI_MODEL_IDS.M7;const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
+  const message=isCombined?'Các lượt Combined chỉ giữ trong tab; không đồng bộ hội thoại hoặc ảnh vào tài khoản.':!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
   footnote.replaceChildren(document.createTextNode(message+' Không gửi dữ liệu cá nhân hoặc nhạy cảm.'));
   if(!state.authSession){footnote.append(' ');const link=htmlElement('a','','Đăng nhập');link.href='./login.html';footnote.append(link);}
 }
@@ -518,25 +516,28 @@ function syncModelControls() {
   }
   refs.modelSelector.value=model?.model_id || UI_MODEL_IDS.V04;
   const isM7=model?.model_id===UI_MODEL_IDS.M7;
+  const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
+  const isMultiImage=Boolean(model&&model.image_max>1);
   refs.activeModelTitle.textContent='Hỏi đáp infographic';
   refs.activeModelVersion.hidden=true;
-  refs.imageInput.multiple=isM7;
-  refs.tokenSelector.hidden=isM7;
-  refs.tokenSelector.disabled=isM7;
+  refs.imageInput.multiple=isMultiImage;
+  refs.tokenSelector.hidden=![UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED].includes(model?.model_id);
+  refs.tokenSelector.disabled=refs.tokenSelector.hidden;
   refs.tokenSelector.classList.toggle('token-selector-disabled',refs.tokenSelector.disabled);
   const isExtended=model?.model_id===UI_MODEL_IDS.EXTENDED;
   refs.modelStatus.textContent=isM7
-    ? (model.enabled?'2–4 ảnh theo thứ tự · cố định 96 tokens':'M7 đang bị khóa bởi Gateway')
-    :(isExtended?(model.enabled?'Một ảnh · 64/128 tokens':'Extended đang bị khóa bởi Gateway'):'Một ảnh · cố định 32 tokens');
+    ? (model.enabled?'M7 NB136 · 2–4 ảnh · 96 tokens':'M7 đang bị khóa bởi Gateway')
+    :isCombined?(model.enabled?`${MODEL_REGISTRY[model.model_id].shortName} · 1–4 ảnh · 96 tokens · chỉ lưu trong tab`:'Model đang bị khóa bởi Gateway')
+    :(isExtended?(model.enabled?'Extended 4B · 1 ảnh · 64/128 tokens':'Extended đang bị khóa bởi Gateway'):'SSRC v04 · 1 ảnh · 32 tokens');
   const dropTitle=refs.composer.querySelector('.drop-overlay strong');
   const dropHint=refs.composer.querySelector('.drop-overlay small');
-  if(dropTitle)dropTitle.textContent=isM7?'Thả 2–4 ảnh theo đúng thứ tự':'Thả ảnh để bắt đầu phiên';
-  if(dropHint)dropHint.textContent=isM7?'PNG, JPG hoặc WebP · tối đa 8 MB/ảnh, 24 MB tổng':'PNG, JPG hoặc WebP · tối đa 8 MB';
+  if(dropTitle)dropTitle.textContent=isMultiImage?`Thả ${model.image_min}–${model.image_max} ảnh theo đúng thứ tự`:'Thả ảnh để bắt đầu phiên';
+  if(dropHint)dropHint.textContent=isMultiImage?'PNG, JPG hoặc WebP · tối đa 8 MB/ảnh, 24 MB tổng':'PNG, JPG hoặc WebP · tối đa 8 MB';
   if(session && model)session.modelId=model.model_id;
   const modelSummary=document.querySelector('.model-menu > summary');
-  if(modelSummary)modelSummary.replaceChildren(document.createTextNode(isM7?'M7 QLoRA 7B · 96':'Qwen3-VL-4B'),icon('chevron-down'));
+  if(modelSummary)modelSummary.replaceChildren(document.createTextNode(`${MODEL_REGISTRY[model?.model_id]?.shortName||'Chọn mô hình'} · ${selectedMaxNewTokens()}`),icon('chevron-down'));
   renderModelChoices();
-  renderPromptSuggestions(isM7);
+  renderPromptSuggestions(isMultiImage);
 }
 function renderPromptSuggestions(isM7){
   const examples=$('#examples');
@@ -555,11 +556,11 @@ function renderPromptSuggestions(isM7){
 }
 function syncTokenControls() {
   const model=currentModel();
-  if(model?.model_id===UI_MODEL_IDS.M7){
-    refs.tokenStatus.textContent='M7 dùng giới hạn cố định 96 tokens.';
+  if(![UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED].includes(model?.model_id)){
+    refs.tokenStatus.textContent=`${MODEL_REGISTRY[model?.model_id]?.shortName||'Model'} dùng giới hạn cố định ${model?.max_new_tokens?.[0]||'—'} tokens.`;
     return;
   }
-  const allowed=state.models.filter(item=>item.enabled&&item.model_id!==UI_MODEL_IDS.M7).flatMap(item=>item.max_new_tokens);
+  const allowed=state.models.filter(item=>item.enabled&&[UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED].includes(item.model_id)).flatMap(item=>item.max_new_tokens);
   const selected = selectedMaxNewTokens();
   for (const input of refs.tokenInputs) {
     const value = Number(input.value); const supported = allowed.includes(value);
@@ -567,7 +568,7 @@ function syncTokenControls() {
     input.closest('.token-option').hidden=false;
     input.title=supported?(value===32?'SSRC v04':'Extended Demo'):`${value} tokens chưa khả dụng theo Gateway`;
   }
-  refs.tokenStatus.textContent='32 tokens dùng SSRC v04; 64/128 tokens dùng Extended Demo khi Gateway cho phép.';
+  refs.tokenStatus.textContent='32 tokens dùng SSRC v04; 64/128 tokens dùng Extended 4B khi Gateway cho phép.';
 }
 function createSessionImageNode(session) {
   const images=imagesOf(session);
@@ -667,10 +668,11 @@ function syncImageChip() {
   refs.attachButton.hidden = locked&&!restoring;
   refs.inputHint.hidden = locked&&!restoring;
   refs.sessionLock.hidden = !locked || !exists;
-  refs.saveImageOption.hidden = !state.authSession || locked || !exists || (currentModel()?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3Write);
-  if(currentModel()?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.title='Lưu riêng tư toàn bộ bộ ảnh M7 đã chọn theo đúng thứ tự.';
+  const model=currentModel();const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
+  refs.saveImageOption.hidden = !state.authSession || locked || !exists || isCombined || (model?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3Write);
+  if(model?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.title='Lưu riêng tư toàn bộ bộ ảnh M7 đã chọn theo đúng thứ tự.';
   const saveLabel=refs.saveImageOption.querySelector('span');
-  if(saveLabel)saveLabel.textContent=currentModel()?.model_id===UI_MODEL_IDS.M7?'Lưu toàn bộ bộ ảnh vào tài khoản':'Lưu ảnh để tiếp tục sau';
+  if(saveLabel)saveLabel.textContent=model?.model_id===UI_MODEL_IDS.M7?'Lưu toàn bộ bộ ảnh vào tài khoản':'Lưu ảnh để tiếp tục sau';
   refs.composer.classList.toggle('image-locked',locked);
   refs.imageChip.replaceChildren();
   if(!exists||locked)return;
@@ -692,7 +694,7 @@ function updateSendState() {
   refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || state.backendState!=='Ready' || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
   refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : 'Gửi câu hỏi';
   refs.question.disabled = state.busy || unavailable;
-  refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.model_id===UI_MODEL_IDS.M7?'Chọn 2–4 ảnh rồi đặt câu hỏi…':'Chọn một ảnh rồi đặt câu hỏi…'));
+  refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.image_max>1?`Chọn ${model.image_min}–${model.image_max} ảnh rồi đặt câu hỏi…`:'Chọn một ảnh rồi đặt câu hỏi…'));
   refs.imageInput.disabled = state.busy || (sessionLocked(session)&&!session.imageRestoreExpected);
   refs.sampleButton.disabled=state.busy||sessionLocked(session);
   syncTokenControls();
@@ -807,7 +809,8 @@ async function send() {
     sessionExpired = !state.authSession;
   }
   if (isFirstTurn) session.imageSavePreference = Boolean(state.authSession && refs.saveImage.checked);
-  const saveImageRequested = Boolean(state.authSession && session.imageSavePreference && !session.imageStored &&
+  const isCombined=MODEL_REGISTRY[model.model_id]?.endpoint==='/infer-combined';
+  const saveImageRequested = Boolean(!isCombined&&state.authSession && session.imageSavePreference && !session.imageStored &&
     (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3Write));
   showError(sessionExpired ? 'Phiên đăng nhập đã hết hạn. Lượt này sẽ không được đồng bộ vào tài khoản.' : '');
   state.busy = true; updateSendState();
@@ -820,8 +823,8 @@ async function send() {
   let restoreQuestion=false;
   try {
     const body = new FormData();
-    if(model.model_id===UI_MODEL_IDS.M7){
-      body.append('model_id',UI_MODEL_IDS.M7);
+    if(model.model_id===UI_MODEL_IDS.M7||isCombined){
+      body.append('model_id',model.model_id);
       for(const item of images)body.append('images',item.file,item.file.name);
     }else{body.append('model_id',model.model_id);body.append('image',images[0].file,images[0].file.name);}
     body.append('question', question);
@@ -835,7 +838,8 @@ async function send() {
       if (saveImageRequested) body.append('save_image','true');
       if (saveImageRequested&&model.model_id===UI_MODEL_IDS.M7)body.append('image_set_id',session.imageSetId);
     }
-    const response = await fetch(cfg.API_BASE_URL.replace(/\/$/,'') + (model.model_id===UI_MODEL_IDS.M7?'/infer-multi':'/infer'), {
+    const endpoint=isCombined?'/infer-combined':model.model_id===UI_MODEL_IDS.M7?'/infer-multi':'/infer';
+    const response = await fetch(cfg.API_BASE_URL.replace(/\/$/,'') + endpoint, {
       method: 'POST', body,
       headers:state.authSession ? {'Authorization':`Bearer ${state.authSession.access_token}`} : {},
       signal: AbortSignal.timeout(INFERENCE_TIMEOUT_MS),
@@ -870,18 +874,24 @@ async function send() {
       throw Error(`${payload.message || `Gateway từ chối (${response.status}).`}${suffix}\n${diagnostic}`);
     }
     if (payload.status !== 'INFERENCE_COMPLETED') throw Error('Backend không hoàn thành lượt suy luận.');
+    if(isCombined){
+      const meta=payload.provenance;
+      if(!meta||meta.verification_status!=='VERIFIED'||meta.inference_mode!=='COMBINED_7B_E3'||meta.model_id!==model.model_id||
+        meta.max_new_tokens!==96||meta.requested_max_new_tokens!==96||!Number.isInteger(meta.output_tokens)||meta.output_tokens<0||meta.output_tokens>96||meta.image_count!==images.length)
+        throw Error('Provenance Combined không khớp model, số ảnh hoặc giới hạn đã chọn. Kết quả chưa được xác nhận.');
+    }
     assistant.text = typeof payload.answer === 'string' ? payload.answer : '';
     assistant.meta = payload.provenance || null;
     if(assistant.meta)assistant.meta={...assistant.meta,request_id:payload.request_id||null,client_recorded_at:new Date().toISOString()};
      assistant.createdAt = new Date().toISOString();
     if (payload.image_saved === true) session.imageStored = true;
-    if (payload.history_mode === 'LOCAL_ONLY')
-      assistant.notice = 'M7: cuộc trò chuyện chỉ được giữ trong tab này; chưa đồng bộ lên tài khoản.';
+    if (isCombined||payload.history_mode === 'LOCAL_ONLY')
+      assistant.notice = isCombined?'Combined: cuộc trò chuyện chỉ được giữ trong tab; chưa đồng bộ lên tài khoản.':'M7: cuộc trò chuyện chỉ được giữ trong tab này; chưa đồng bộ lên tài khoản.';
     else if (payload.history_mode === 'TEXT_ONLY')
       assistant.notice = 'Đã đồng bộ văn bản; bộ ảnh chưa được lưu đầy đủ trên tài khoản.';
     else if(payload.history_saved===true)
       assistant.notice=session.imageStored?'Đã đồng bộ · có ảnh đã lưu':'Đã đồng bộ · chỉ lưu văn bản';
-    else if (state.authSession && payload.history_saved === false)
+    else if (!isCombined&&state.authSession && payload.history_saved === false)
       showError('Đã nhận câu trả lời nhưng chưa đồng bộ được lượt chat vào tài khoản.');
     else if (saveImageRequested && payload.image_saved === false)
       showError('Đã đồng bộ câu hỏi và câu trả lời, nhưng ảnh chưa được lưu vào lịch sử.');
@@ -1075,7 +1085,7 @@ for (const input of refs.tokenInputs) input.addEventListener('change',()=>{
   syncTokenControls();updateSendState();
 });
 refs.imageInput.addEventListener('change',(e)=>{void queueChooseFiles(e.target.files);e.target.value='';});
-function switchBackend(next,token=next===UI_MODEL_IDS.M7?96:next===UI_MODEL_IDS.V04?32:64){
+function switchBackend(next,token=Number(MODEL_REGISTRY[next]?.tokenLimits?.[0]||64)){
   const session=current();if(!session)return false;
   if(next===session.modelId){session.maxNewTokens=token;syncModelControls();syncTokenControls();updateSendState();updateStorageNotice();return true;}
   if((sessionLocked(session)||imagesOf(session).length)&&!confirm('Đổi backend sẽ bắt đầu cuộc trò chuyện mới để không trộn ảnh hoặc lịch sử. Tiếp tục?')){refs.modelSelector.value=session.modelId;return false;}
@@ -1198,7 +1208,7 @@ $('#loadSampleImages').addEventListener('click',async()=>{
   if(sessionLocked(current())){showError('Hãy tạo cuộc trò chuyện mới trước khi nạp ảnh mẫu.');return;}
   if(imagesOf(current()).length&&!confirm('Thay bộ ảnh đang chọn bằng ảnh mẫu tổng hợp?'))return;
   try{
-    const names=model.model_id===UI_MODEL_IDS.M7?['khu-vuc-a','khu-vuc-b','khu-vuc-c','khu-vuc-d']:['khu-vuc-a'];
+    const names=[UI_MODEL_IDS.M7,UI_MODEL_IDS.COMBINED_UNIFORM,UI_MODEL_IDS.COMBINED_BALANCED,UI_MODEL_IDS.NB256_UNIFORM].includes(model.model_id)?['khu-vuc-a','khu-vuc-b','khu-vuc-c','khu-vuc-d']:['khu-vuc-a'];
     const files=await Promise.all(names.map(async(name)=>{const response=await fetch(`./assets/samples/${name}.png`,{credentials:'omit',cache:'force-cache'});if(!response.ok)throw Error('Không tải được ảnh mẫu.');return new File([await response.blob()],`${name}.png`,{type:'image/png'});}));
     if(state.active===sessionId&&currentModel()?.model_id===model.model_id){await queueChooseFiles(files,{replace:true});document.querySelector('.attachment-menu').open=false;}
   }catch(error){showError(error.message||'Không nạp được ảnh mẫu.');}

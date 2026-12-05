@@ -2,7 +2,7 @@
 
 ## Production snapshot — 2026-12-06
 
-- Website: `https://ptlocnguyen.github.io/vinfqa-chat-web/`; frontend commit `d685498990ac1ffab6864a3b32c4813190544f2e`, Pages run `47556313212`.
+- Website: `https://ptlocnguyen.github.io/vinfqa-chat-web/`; last recorded frontend release commit `a8eadb26281a49ed5785b7d8f2eb10a46c147da9`, Pages run `47560782988`. The final UI release revision is recorded after its Pages deployment.
 - Gateway: Worker `vinfqa-public-gateway`, version `c425e784-eb46-4e33-a1c1-558c0f029b4c`, source commit `b7e8044fcb26578c8ee51b7107c90024818432c0`.
 - Private Extended Space source commit `50008cce0d5e272af2e18272249bab217bbb506d`; runtime fingerprint `b08f4d0edd064d50a9bdbdb767c5f3e3325e56db50c6fa4a0cfb25e6d06a5ae3`.
 - Gateway `/health` reports six online model entries: SSRC v04, Extended 4B, M7 NB136, Combined Uniform E3, Combined Balanced E3 and NB256 Uniform S1. NB256 Uniform S1 is runtime/provenance verified; its production GPU smoke acceptance is still pending a real Turnstile action. Other NB256 arms remain disabled.
@@ -19,14 +19,14 @@ Chạy `npm test` và `npm run test:browser` để kiểm tra mock; browser test
 
 Checklist nghiệm thu thủ công production và ảnh mẫu tổng hợp nằm tại [`docs/FINAL_ACCEPTANCE_CHECKLIST.md`](docs/FINAL_ACCEPTANCE_CHECKLIST.md). Checklist không yêu cầu xóa hội thoại thật, không gửi inference tự động và giữ tối thiểu 120 giây quota ZeroGPU dự phòng.
 
-Frontend HTML/CSS/JavaScript thuần cho SSRC v04, Extended 4B và M7 7B multi-image. M7 chỉ xuất hiện khi capability đã được Gateway xác minh; source frontend không chứa checkpoint hoặc Hugging Face token.
+Frontend HTML/CSS/JavaScript thuần. Chat đọc capabilities từ Gateway cho SSRC v04, Extended 4B, M7 NB136, Combined Uniform E3, Combined Balanced E3 và NB256 Uniform S1; model không được Gateway quảng bá sẽ không thể chọn. Lab gửi từng lượt do người dùng chủ động. Source không chứa checkpoint hay Hugging Face token.
 
 ## Cấu trúc
 
 - `index.html`: giao diện, thông báo dữ liệu, Turnstile và Content Security Policy.
 - `login.html`, `register.html`, `reset-password.html`: Supabase Auth email/password, khôi phục mật khẩu và validation phía trình duyệt.
 - `config.js`: chỉ chứa Worker URL, Turnstile site key, Supabase URL và publishable key công khai.
-- `assets/app.js`: chat theo model capability, khóa 1 ảnh cho S3 hoặc 2–4 ảnh có thứ tự cho M7, đồng bộ lịch sử, Turnstile và `/infer`/`/infer-multi`.
+- `assets/app.js`: chat theo capability; single-image dùng `/infer`, M7 dùng `/infer-multi`, Combined/NB256 dùng `/infer-combined`; provenance được kiểm theo model/cap/số ảnh và các lượt Combined/NB256 chỉ giữ trong tab.
 - `assets/model-registry.mjs`: ánh xạ registry từ `/health` thành các lựa chọn UI; model bị tắt không thể được chọn.
 - `assets/inference-mode.mjs`: chuẩn hóa capability 32/64/128, identity model và trình bày provenance theo mode/cap/output thực tế.
 - `assets/conversation-export.mjs`: xuất JSON/Markdown cục bộ theo allowlist metadata; không kèm bytes ảnh hoặc credential.
@@ -43,7 +43,7 @@ Luồng inference: trình duyệt gửi ảnh, câu hỏi, token Turnstile và J
 
 Trong một tab, người dùng chọn hoặc kéo-thả bộ ảnh một lần khi bắt đầu cuộc trò chuyện; các câu tiếp theo tự dùng lại đúng bộ ảnh và thứ tự đó. Ảnh bị khóa sau câu hỏi đầu tiên. Persistence v3 đã được áp dụng trên production theo mốc release candidate trước đó: người đăng nhập có thể lưu lịch sử M7; bộ ảnh riêng tư chỉ lưu khi chọn lưu. Khách vẫn giữ lịch sử trong tab. Lịch sử S3 một ảnh giữ hành vi tương thích.
 
-Bộ chọn độ dài mặc định 32 tokens. 32 đi tới SSRC v04; 64/128 đi tới Extended Demo; frontend không tự fallback Extended sang v04. M7 nhận 2–4 ảnh theo thứ tự và dùng cố định 96 tokens.
+Bộ chọn độ dài mặc định 32 tokens. 32 đi tới SSRC v04; 64/128 đi tới Extended 4B; frontend không tự fallback sang model khác. M7 nhận 2–4 ảnh theo thứ tự; Combined/NB256 nhận 1–4 ảnh và dùng cố định 96 tokens. Kết quả Combined/NB256 chỉ giữ trong tab.
 
 Tài khoản chỉ hoạt động khi `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` được cấu hình ở cả frontend và Worker. Mặc định session nằm trong `sessionStorage`; tùy chọn “Ghi nhớ thiết bị này” dùng `localStorage`. Mật khẩu được gửi thẳng tới Supabase Auth qua HTTPS, không đi qua Worker hoặc Hugging Face. Supabase RLS giới hạn lịch sử và ảnh riêng tư theo `auth.uid()`.
 
@@ -144,3 +144,11 @@ Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá
 - Research dùng bố cục workspace hai cột, tải ảnh trước, thư viện tám tình huống trong disclosure theo nhóm, menu **Thêm lượt** và **Xuất** trên toolbar. Trạng thái Gateway và backend được đọc riêng; quota dùng lại `assets/quota.js` với một chu kỳ polling trên trang.
 - Ảnh tải lên được kiểm tra trùng nội dung và phân biệt tên trùng giống Chat. Kết quả, thứ tự ảnh, SHA-256, assessment và JSON/CSV/Markdown giữ nguyên contract. Turnstile vẫn cần người dùng xác minh và bấm gửi thủ công cho từng lượt.
 - Browser QA và screenshot tại `visual-qa/2026-11-28-research-ux-refinement/` chỉ dùng mock Gateway và Turnstile, không chứng minh chất lượng mô hình hoặc Siteverify thật sau phát hành.
+
+## Final UI/product release — 2026-12-06
+
+- Chat lấy model khả dụng từ Gateway và hiển thị riêng SSRC v04, Extended 4B, M7 NB136, Combined Uniform E3, Combined Balanced E3, NB256 Uniform S1. Combined/NB256 gửi tới `/infer-combined`, yêu cầu provenance khớp model ID, mode, giới hạn 96 tokens và đúng số ảnh; không fallback sang model khác. Kết quả Combined/NB256 chỉ giữ trong tab.
+- Lab đã bỏ selector catalog trùng lặp. Model đích hiển thị cạnh nút gửi từng lượt; mỗi lượt vẫn cần thao tác gửi riêng và Turnstile mới. Mock xác nhận route Combined gửi đúng model ID và bộ bốn ảnh.
+- M7 production evidence người dùng cung cấp: request `7735acc1-c0c0-4a93-aa75-646a04516a66`, bốn ảnh, answer `95`, tham chiếu `85`, 3/96 tokens, provenance VERIFIED, backend 2.407 s, tổng 11.368 s. Technical smoke PASS; answer correctness FAIL. Không chạy lại inference.
+- NB256 Uniform S1 vẫn chưa được xác nhận bằng production inference qua Turnstile thật. Xem [`docs/FINAL_ACCEPTANCE_CHECKLIST.md`](docs/FINAL_ACCEPTANCE_CHECKLIST.md) để chạy một lượt thủ công nếu người dùng chọn nghiệm thu và quota đủ. Ảnh mẫu tổng hợp A–D có sẵn tại `assets/samples/`; để trống reference khi gửi.
+- Unit/browser mock không dùng GPU kiểm tra Chat, Lab, Models, Admin, persistence, lifecycle, Turnstile callbacks, model routing, lỗi quota, dark/light và viewport 320 px. Các mock không xác minh Siteverify thật, startup backend hay chất lượng mô hình.

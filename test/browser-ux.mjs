@@ -29,20 +29,22 @@ try{
   await context.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',async route=>{
     const url=new URL(route.request().url());let data={};
     if(url.pathname==='/health')data={status:'ready',capabilities:{extended_demo:true,max_new_tokens:[32,64,128],models:[
-      {model_id:'s3-v04-4b',enabled:true},{model_id:'s3-extended-4b',enabled:true},{model_id:'m7-7b-nb136',enabled:true},
+      {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
+      ...['q25vl7b-combined-uniform-e3-step9876','q25vl7b-combined-balanced-e3-step9876','q25vl7b-nb256-uniform_s1-step1208'].map(model_id=>({model_id,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]})),
     ]}};
     else if(url.pathname==='/history')data={conversations:[]};
     else if(url.pathname==='/backend-status')data={model_id:url.searchParams.get('model_id'),backend:{status:'Ready',checked_at:new Date().toISOString()}};
     else if(url.pathname==='/quota')data={status:'available',remaining_seconds:289,base_seconds:300,checked_at:new Date().toISOString()};
-    else if(['/infer','/infer-multi'].includes(url.pathname)){
+    else if(['/infer','/infer-multi','/infer-combined'].includes(url.pathname)){
       const form=await route.request().postDataBuffer();const text=form.toString('latin1');
-      const modelId=['m7-7b-nb136','s3-extended-4b','s3-v04-4b'].find(id=>text.includes(id));
-      const token=modelId==='m7-7b-nb136'?96:Number(text.match(/name="max_new_tokens"\r\n\r\n(32|64|128)\r\n/)?.[1]||32);
+      const modelId=['q25vl7b-nb256-uniform_s1-step1208','q25vl7b-combined-balanced-e3-step9876','q25vl7b-combined-uniform-e3-step9876','m7-7b-nb136','s3-extended-4b','s3-v04-4b'].find(id=>text.includes(id));
+      const isCombined=url.pathname==='/infer-combined';
+      const token=modelId==='m7-7b-nb136'||isCombined?96:Number(text.match(/name="max_new_tokens"\r\n\r\n(32|64|128)\r\n/)?.[1]||32);
       requests.push({path:url.pathname,modelId,token});
       if(text.includes('QA_429')){await route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({code:'MOCK_RATE_LIMIT',message:'Lỗi mock HTTP 429',request_id:'qa-error',timestamp:new Date().toISOString()})});return;}
-      data={status:'INFERENCE_COMPLETED',answer:text.includes('QA_LONG')?'Câu trả lời MOCK dài '+('chuỗi_liên_tục_'.repeat(60)):'Câu trả lời MOCK',request_id:`qa-${requests.length}`,history_mode:modelId==='m7-7b-nb136'?'LOCAL_ONLY':'NONE',provenance:{
-        inference_mode:modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',
-        model_id:modelId,requested_max_new_tokens:token,max_new_tokens:token,output_tokens:3,image_count:modelId==='m7-7b-nb136'?4:1,
+      data={status:'INFERENCE_COMPLETED',answer:text.includes('QA_LONG')?'Câu trả lời MOCK dài '+('chuỗi_liên_tục_'.repeat(60)):'Câu trả lời MOCK',request_id:`qa-${requests.length}`,history_mode:modelId==='m7-7b-nb136'||isCombined?'LOCAL_ONLY':'NONE',provenance:{
+        inference_mode:isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',
+        model_id:modelId,requested_max_new_tokens:token,max_new_tokens:token,output_tokens:3,image_count:isCombined?4:modelId==='m7-7b-nb136'?4:1,
         elapsed_seconds:.01,verification_status:'VERIFIED',possible_truncation:false,backend_revision:'LOCAL_MOCK',
       }};
     }else throw Error(`Unexpected Gateway request: ${url.pathname}`);
@@ -132,7 +134,7 @@ try{
   await page.locator('#openSidebar').click();await page.locator('#openSidebar').click();
   assert.equal(await page.locator('#sidebarResize').getAttribute('aria-valuenow'),'350');
   await page.locator('.model-menu > summary').click();
-  assert.equal(await page.locator('#modelChoices button').count(),2);
+  assert.equal(await page.locator('#modelChoices button').count(),6);
   await page.keyboard.press('Escape');
   await page.locator('.attachment-menu > summary').click();
   await page.locator('#loadSampleImages').click();
@@ -165,7 +167,11 @@ try{
   await page.locator('#questionInput').fill('Câu hỏi 128');await verifyMock();
   await page.locator('#sendButton').click();
   assert.deepEqual(requests.at(-1),{path:'/infer',modelId:'s3-extended-4b',token:128});
-  await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(1).click();
+  await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(3).click();
+  await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();await page.locator('.selected-image-card').nth(3).waitFor();
+  await page.locator('#questionInput').fill('Tổng tháng 2 của bốn khu vực');await verifyMock();await page.locator('#sendButton').click();
+  assert.deepEqual(requests.at(-1),{path:'/infer-combined',modelId:'q25vl7b-combined-uniform-e3-step9876',token:96});
+  await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(2).click();
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
   await page.locator('.selected-image-card').nth(3).waitFor();assert.equal(await page.locator('.selected-image-card').count(),4);
   await page.locator('#questionInput').fill('Câu hỏi bốn ảnh');await verifyMock();
@@ -218,7 +224,7 @@ try{
   assert.equal(await page.locator('#sidebarRegister').isVisible(),true);
   if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+'/after-account-signed-in-local-mock.png'});
   await page.keyboard.press('Escape');
-  await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(1).click();
+  await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(2).click();
   assert.match(await page.locator('#composerFootnote').innerText(),/M7 chỉ giữ hội thoại trong tab/);
   await page.evaluate(()=>sessionStorage.removeItem('vinfqa.auth.tab-session'));
   await page.setViewportSize({width:320,height:700});

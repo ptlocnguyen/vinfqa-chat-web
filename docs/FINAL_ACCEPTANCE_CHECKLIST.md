@@ -6,7 +6,7 @@ Research Lab: <https://ptlocnguyen.github.io/vinfqa-chat-web/research.html>
 
 ## Phiên bản đang ghi nhận
 
-- Frontend: `d685498990ac1ffab6864a3b32c4813190544f2e`, Pages run `47556313212`.
+- Frontend baseline before final UI release: `a8eadb26281a49ed5785b7d8f2eb10a46c147da9`, Pages run `47560782988`. Final UI release commit and Pages run are recorded in README after deployment.
 - Gateway: Worker version `c425e784-eb46-4e33-a1c1-558c0f029b4c`, source `b7e8044fcb26578c8ee51b7107c90024818432c0`.
 - Backend Space: Hub revision `50008cce0d5e272af2e18272249bab217bbb506d`, fingerprint `b08f4d0edd064d50a9bdbdb767c5f3e3325e56db50c6fa4a0cfb25e6d06a5ae3`.
 
@@ -55,3 +55,10 @@ Kịch bản nhiều ảnh: chọn mẫu “Tổng bốn khu vực”, hỏi “
 - Backend `runtime_diagnostic` là CPU-only, xác nhận startup identity/fingerprint; nó không chứng minh answer.
 - Production smoke chỉ xác nhận một đường request/model/input hoạt động và provenance khớp; không chứng minh độ chính xác tổng quát.
 - Bảng GitHub ANLS trên Models & Research là đánh giá offline DEV exploratory, không phải TEST mù. Bốn arm S1 trong NB252 dùng predictions lịch sử được chấm lại; source receipt ghi `original_archive_verified=false`.
+
+## Bằng chứng chức năng cập nhật 2026-12-06
+
+- M7 NB136 production: technical inference PASS, answer correctness FAIL. Bốn ảnh; answer `95`, reference `85`, 3/96 tokens, provenance VERIFIED, backend latency 2.407 s, tổng 11.368 s, request ID `7735acc1-c0c0-4a93-aa75-646a04516a66`. Không chạy lại lượt này.
+- NB256 Uniform S1: runtime/provenance đã xác minh; production inference acceptance qua Turnstile thật vẫn NOT_VERIFIED. Không đánh đồng capability trong `/health` với inference smoke.
+- Manual model routing: chỉ gửi nếu model được Gateway bật. Single-image dùng A; multi-image dùng A–D theo đúng thứ tự. Dùng câu hỏi tổng tháng 2; giữ reference trống trước request. Mẫu đã khóa đáp án `85` chỉ dùng đánh giá sau inference, không đưa vào prompt.
+- Final UI browser mock bao gồm Chat, Lab, Models, Admin, persistence, lifecycle, route Combined, Turnstile callbacks, quota errors, dark/light và mobile 320 px. Đây là kiểm thử giao diện/hợp đồng; không dùng GPU và không thay Siteverify hoặc đánh giá VQA.

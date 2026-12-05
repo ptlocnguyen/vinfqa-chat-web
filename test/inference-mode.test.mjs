@@ -35,6 +35,13 @@ test('M7 valid verified provenance keeps the actual fixed 96-token limit',()=>{
   assert.equal(view.limit,96);assert.equal(view.verified,true);assert.equal(view.tokenLabel,'3/96 tokens');
 });
 
+test('Combined chat provenance requires the verified 96-token contract',()=>{
+  const view=provenancePresentation({inference_mode:'COMBINED_7B_E3',output_tokens:3,max_new_tokens:96,requested_max_new_tokens:96,verification_status:'VERIFIED',possible_truncation:false});
+  assert.equal(view.modeLabel,'Combined 7B');assert.equal(view.limit,96);assert.equal(view.verified,true);
+  const wrong=provenancePresentation({inference_mode:'COMBINED_7B_E3',output_tokens:3,max_new_tokens:32,verification_status:'VERIFIED'});
+  assert.equal(wrong.verified,false);assert.match(wrong.tokenLabel,/NOT_VERIFIED/);
+});
+
 test('model identity follows M7 mode and does not invent an S3 branch',()=>{
   assert.equal(assistantModelLabel('m7-7b-nb136',{}),'M7 QLoRA 7B · Trợ lý multi-image');
   assert.equal(assistantModelLabel(null,{inference_mode:'M7_MULTI_IMAGE_DEMO'}),'M7 QLoRA 7B · Trợ lý multi-image');
