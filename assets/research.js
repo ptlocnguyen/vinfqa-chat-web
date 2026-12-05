@@ -3,8 +3,8 @@ import {disambiguateNames,imageSha256} from './image-items.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
-import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs';
-import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs';
+import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs?v=20261206-1';
+import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-1';
 import {parseResearchArchive,summarizeResearchArchive} from './research-archive.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
