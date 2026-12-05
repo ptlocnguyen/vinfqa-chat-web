@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {UI_MODEL_IDS,modelForSession,uiModelCapabilities,validateImageCount} from '../assets/model-registry.mjs';
+import {UI_MODEL_IDS,MODEL_REGISTRY,modelForSession,researchCapabilities,uiModelCapabilities,validateImageCount} from '../assets/model-registry.mjs';
 
 test('legacy health keeps S3 usable and M7 disabled',()=>{
   const models=uiModelCapabilities({capabilities:{max_new_tokens:[32,64,128],extended_demo:true}});
@@ -16,4 +16,15 @@ test('server capability is authoritative for M7 availability',()=>{
 test('unknown model IDs fail closed instead of silently selecting v04',()=>{
   const models=uiModelCapabilities(null);
   assert.equal(modelForSession(models,'unknown-model'),null);
+});
+test('artifact-only catalog records cannot become Lab inference choices',()=>{
+  const payload={status:'ready',capabilities:{models:[
+    {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},
+    {model_id:'q3vl4b-combined-uniform-e2-step6584',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
+    {model_id:'q25vl7b-m7-text-nb136-seed1-step1208',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
+  ]}};
+  assert.equal(MODEL_REGISTRY['q3vl4b-combined-uniform-e2-step6584'].endpoint,'catalog-only');
+  assert.equal(MODEL_REGISTRY['q25vl7b-m7-text-nb136-seed1-step1208'].endpoint,'catalog-only');
+  assert.equal(MODEL_REGISTRY['q25vl7b-q2-nb136-seed1-step1208'].endpoint,'catalog-only');
+  assert.deepEqual(researchCapabilities(payload,2).map(item=>item.model_id),[]);
 });

@@ -41,7 +41,7 @@ async function loadResearchCatalog(){
     const response=await fetch('./assets/research-registry.v1.json',{cache:'no-store'});
     if(!response.ok)throw Error('CATALOG_UNAVAILABLE');
     const catalog=await response.json();
-    if(catalog.registry_version!=='research-2026-12-05-v1'||!Array.isArray(catalog.models))throw Error('CATALOG_VERSION_MISMATCH');
+    if(catalog.registry_version!=='research-2026-12-05-v3'||!Array.isArray(catalog.models))throw Error('CATALOG_VERSION_MISMATCH');
     researchCatalog=catalog;
     for(let index=0;index<catalogFields.length;index++){
       const [field,title]=catalogFields[index],select=$('#'+catalogFilters[index]);

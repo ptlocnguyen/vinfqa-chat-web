@@ -41,8 +41,8 @@ try{
   });
   await page.goto(`${base}/models.html`);
   await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
-  assert.equal(await page.locator('#modelCards article').count(),22);
-  assert.equal(await page.locator('#modelCards').getByText('RESEARCH_ONLY · không mở suy luận').count(),17);
+  assert.equal(await page.locator('#modelCards article').count(),24);
+  assert.equal(await page.locator('#modelCards').getByText('RESEARCH_ONLY · không mở suy luận').count(),5);
   assert.equal(await page.locator('#modelCards').getByText('M7 QLoRA 7B').count(),1);
   assert.equal(await page.locator('.platform-sources a').count(),4);
   healthStatus='paused';await page.reload();

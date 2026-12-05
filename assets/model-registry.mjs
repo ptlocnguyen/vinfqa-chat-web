@@ -21,6 +21,10 @@ export const MODEL_REGISTRY = Object.freeze({
   [UI_MODEL_IDS.M7]:Object.freeze({shortName:'M7 QLoRA 7B',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-multi',imageMin:2,imageMax:4,tokenLimits:[96]}),
   'q25vl7b-combined-uniform-e3-step9876':Object.freeze({shortName:'Combined Uniform E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_uniform',checkpoint:'E3 · 9876',trainingSeed:null}),
   'q25vl7b-combined-balanced-e3-step9876':Object.freeze({shortName:'Combined Balanced E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_balanced',checkpoint:'E3 · 9876',trainingSeed:null}),
+  'q25vl7b-m7-text-nb136-seed1-step1208':Object.freeze({shortName:'M7 Text · NB136',backbone:'Qwen2.5-VL-7B',endpoint:'catalog-only',imageMin:null,imageMax:null,tokenLimits:[],strategy:'m7_text',checkpoint:'NB136 · 1208',trainingSeed:20261122,researchOnly:true}),
+  'q25vl7b-q2-nb136-seed1-step1208':Object.freeze({shortName:'Q2 · NB136',backbone:'Qwen2.5-VL-7B',endpoint:'catalog-only',imageMin:null,imageMax:null,tokenLimits:[],strategy:'q2',checkpoint:'NB136 · 1208',trainingSeed:20261122,researchOnly:true}),
+  'q3vl4b-combined-uniform-e2-step6584':Object.freeze({shortName:'Combined Uniform E2',backbone:'Qwen3-VL-4B',endpoint:'catalog-only',imageMin:null,imageMax:null,tokenLimits:[],strategy:'combined_uniform',checkpoint:'E2 · 6584',trainingSeed:20261124,researchOnly:true}),
+  'q3vl4b-combined-balanced-e2-step6584':Object.freeze({shortName:'Combined Balanced E2',backbone:'Qwen3-VL-4B',endpoint:'catalog-only',imageMin:null,imageMax:null,tokenLimits:[],strategy:'combined_balanced',checkpoint:'E2 · 6584',trainingSeed:20261124,researchOnly:true}),
   ...Object.fromEntries(NB256_MODELS.map(([modelId,shortName,strategy,trainingSeed])=>[
     modelId,Object.freeze({shortName,backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,
       tokenLimits:[96],strategy,checkpoint:strategy==='frozen'?'NB256 · Frozen':'NB256 · 1208',trainingSeed,

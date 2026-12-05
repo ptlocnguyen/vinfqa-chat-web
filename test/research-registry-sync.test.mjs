@@ -21,3 +21,22 @@ test('ten NB256 adapters are Hub-verified at one immutable private revision; Fro
   assert.equal(unavailable.length,1);
   assert.ok(unavailable.every(row=>row.status==='RESEARCH_ONLY'&&row.artifact_revision===null));
 });
+
+test('NB221 4B E2 and NB242 M7-text artifacts are pinned but remain catalog-only',()=>{
+  const staged=frontend.models.filter(row=>[
+    'q3vl4b-combined-uniform-e2-step6584',
+    'q3vl4b-combined-balanced-e2-step6584',
+    'q25vl7b-m7-text-nb136-seed1-step1208',
+    'q25vl7b-q2-nb136-seed1-step1208',
+  ].includes(row.model_id));
+  assert.equal(staged.length,4);
+  assert.ok(staged.every(row=>row.status==='ARTIFACT_VERIFIED'));
+  assert.ok(staged.every(row=>row.artifact_verification?.hub_readback_sha256_verified===true));
+  assert.ok(staged.every(row=>/^[0-9a-f]{40}$/.test(row.artifact_revision)));
+  assert.ok(staged.every(row=>/^[0-9a-f]{64}$/.test(row.artifact_manifest_sha256)));
+  assert.ok(staged.every(row=>row.image_min===null&&row.image_max===null));
+  assert.equal(new Set(staged.filter(row=>row.backbone==='Qwen/Qwen3-VL-4B-Instruct').map(row=>row.artifact_revision)).size,1);
+  assert.equal(frontend.models.find(row=>row.model_id==='q3vl4b-combined-uniform-e2-step6584').base_revision,
+    'ebb281ec70b05090aa6165b016eac8ec08e71b17');
+  assert.equal(frontend.models.find(row=>row.model_id==='q25vl7b-m7-text-nb136-seed1-step1208').optimizer_step,1208);
+});

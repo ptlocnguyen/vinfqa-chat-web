@@ -7,7 +7,7 @@ import {makeResearchForm,checkedResult} from '../assets/research-core.mjs';
 const catalog=JSON.parse(await readFile(new URL('../assets/research-registry.v1.json',import.meta.url)));
 const id='q25vl7b-combined-uniform-e3-step9876';
 test('catalog keeps research inventory distinct from Gateway capability',()=>{
-  assert.equal(catalog.registry_version,'research-2026-12-05-v1');
+  assert.equal(catalog.registry_version,'research-2026-12-05-v3');
   assert.equal(catalog.models.filter(item=>item.model_id.startsWith('q25vl7b-nb256-')).length,11);
   assert.equal(catalog.protocols.some(protocol=>protocol.id==='nb256-matched-dev-v1'),true);
   const nb256=catalog.models.filter(item=>item.model_id.startsWith('q25vl7b-nb256-'));
