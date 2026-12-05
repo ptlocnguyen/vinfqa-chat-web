@@ -6,7 +6,7 @@ Research Lab: <https://ptlocnguyen.github.io/vinfqa-chat-web/research.html>
 
 ## Phiên bản đang ghi nhận
 
-- Frontend baseline before final UI release: `a8eadb26281a49ed5785b7d8f2eb10a46c147da9`, Pages run `47560782988`. Final UI release commit and Pages run are recorded in README after deployment.
+- Final UI source: `18cdf77506ecf995cd14c8c66ffa5f45ae38eae2`, Pages run `47565123906` (success). This checklist records the feature deployment; documentation-only updates can produce a later Pages run.
 - Gateway: Worker version `c425e784-eb46-4e33-a1c1-558c0f029b4c`, source `b7e8044fcb26578c8ee51b7107c90024818432c0`.
 - Backend Space: Hub revision `50008cce0d5e272af2e18272249bab217bbb506d`, fingerprint `b08f4d0edd064d50a9bdbdb767c5f3e3325e56db50c6fa4a0cfb25e6d06a5ae3`.
 

@@ -2,11 +2,11 @@
 
 ## Production snapshot — 2026-12-06
 
-- Website: `https://ptlocnguyen.github.io/vinfqa-chat-web/`; last recorded frontend release commit `a8eadb26281a49ed5785b7d8f2eb10a46c147da9`, Pages run `47560782988`. The final UI release revision is recorded after its Pages deployment.
+- Website: `https://ptlocnguyen.github.io/vinfqa-chat-web/`; final UI source commit `18cdf77506ecf995cd14c8c66ffa5f45ae38eae2`, Pages deployment run `47565123906` (success). The README records the feature deployment; a later documentation-only deployment may follow.
 - Gateway: Worker `vinfqa-public-gateway`, version `c425e784-eb46-4e33-a1c1-558c0f029b4c`, source commit `b7e8044fcb26578c8ee51b7107c90024818432c0`.
 - Private Extended Space source commit `50008cce0d5e272af2e18272249bab217bbb506d`; runtime fingerprint `b08f4d0edd064d50a9bdbdb767c5f3e3325e56db50c6fa4a0cfb25e6d06a5ae3`.
 - Gateway `/health` reports six online model entries: SSRC v04, Extended 4B, M7 NB136, Combined Uniform E3, Combined Balanced E3 and NB256 Uniform S1. NB256 Uniform S1 is runtime/provenance verified; its production GPU smoke acceptance is still pending a real Turnstile action. Other NB256 arms remain disabled.
-- Local checks: Frontend `npm test` 39/39 after adding the evidence view; Gateway `npm test` 110/110; backend `python -m unittest discover -s tests -v` 48 PASS, 1 Windows symlink test skipped. No GPU inference was run for this documentation/UI update.
+- Prior component checks: Gateway `npm test` 110/110; backend `python -m unittest discover -s tests -v` 48 PASS, 1 Windows symlink test skipped. Final UI checks are listed below. No GPU inference was run for this release.
 - Gateway quota was read-only checked at 2026-12-06 02:19 Asia/Saigon: 290/300 seconds available. The quota can change; check it before any inference. Free-tier quota is an upstream cap, not unlimited capacity.
 
 The Model & Research page includes an offline DEV evidence chart based on the locked NB252 summary. It is explicitly exploratory and not a blind TEST result. Four S1 rows reuse historical predictions, whose original archive receipt is marked unverified; the source package and summary member hashes are displayed. Production synthetic smoke results are functional checks, not model-quality metrics.
@@ -151,4 +151,4 @@ Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá
 - Lab đã bỏ selector catalog trùng lặp. Model đích hiển thị cạnh nút gửi từng lượt; mỗi lượt vẫn cần thao tác gửi riêng và Turnstile mới. Mock xác nhận route Combined gửi đúng model ID và bộ bốn ảnh.
 - M7 production evidence người dùng cung cấp: request `7735acc1-c0c0-4a93-aa75-646a04516a66`, bốn ảnh, answer `95`, tham chiếu `85`, 3/96 tokens, provenance VERIFIED, backend 2.407 s, tổng 11.368 s. Technical smoke PASS; answer correctness FAIL. Không chạy lại inference.
 - NB256 Uniform S1 vẫn chưa được xác nhận bằng production inference qua Turnstile thật. Xem [`docs/FINAL_ACCEPTANCE_CHECKLIST.md`](docs/FINAL_ACCEPTANCE_CHECKLIST.md) để chạy một lượt thủ công nếu người dùng chọn nghiệm thu và quota đủ. Ảnh mẫu tổng hợp A–D có sẵn tại `assets/samples/`; để trống reference khi gửi.
-- Unit/browser mock không dùng GPU kiểm tra Chat, Lab, Models, Admin, persistence, lifecycle, Turnstile callbacks, model routing, lỗi quota, dark/light và viewport 320 px. Các mock không xác minh Siteverify thật, startup backend hay chất lượng mô hình.
+- Unit tests 41/41; browser mock của Chat, Lab, Models, Admin, persistence, lifecycle đều PASS. Browser coverage gồm Turnstile callbacks, Combined routing, lỗi quota, dark/light và viewport 320 px. Không chạy GPU. Mock không xác minh Siteverify thật, startup backend hay chất lượng mô hình.
