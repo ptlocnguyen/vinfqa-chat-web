@@ -16,6 +16,31 @@
       "compute_dtype": "float16",
       "attention": "sdpa",
       "input_overflow": "reject"
+    },
+    {
+      "id": "nb256-matched-dev-v1",
+      "system_prompt": "Bạn trả lời câu hỏi dựa trên infographic tiếng Việt. Chỉ dựa vào thông tin trong ảnh; nếu không đủ dữ kiện, trả lời \"Không đủ thông tin\". Chỉ in đáp án cuối cùng, không giải thích.",
+      "user_prompt": "Trả lời câu hỏi dựa trên các infographic đính kèm.\nCâu hỏi: {question}",
+      "image_label": "Ảnh {index}:",
+      "decoding": "greedy",
+      "max_new_tokens": 96,
+      "max_input_tokens": 3072,
+      "min_pixels": 25088,
+      "max_pixels": 200704,
+      "processor_use_fast": true,
+      "quantization": "NF4 double quantization",
+      "compute_dtype": "float16",
+      "attention": "sdpa",
+      "input_overflow": "reject",
+      "image_order": "preserve_input_order",
+      "evidence_sources": [
+        "NB173 inference worker evidence",
+        "NB190/NB191 matched-development workers",
+        "NB192+ seed/replay worker receipts",
+        "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv"
+      ],
+      "note": "Prompt, tokenization and generation settings are protocol metadata; runtime output equivalence remains unverified.",
+      "worker_hash_note": "Receipt evidence contains more than one worker SHA-256 variant; values are not copied into this catalog because the source receipts remain authoritative."
     }
   ],
   "models": [
@@ -78,14 +103,23 @@
       "image_max": 4,
       "max_new_tokens": 96,
       "source_artifact": "vinfqa-190-matched-dev-eval-b-single-only-full-step001208-20261128T103932369270Z-evidence.zip",
-      "archive_sha256": null,
+      "archive_sha256": "b52cfdece5becde2b174205f0917ac3b1e6e74616b1ac2116a066a943d9de004",
       "adapter_sha256": "f6c74f4b527d02a2b1be1aadf0ef0352c3e4b1974e54297290e8a6426f8a4681",
-      "adapter_config_sha256": null,
+      "adapter_config_sha256": "2c833e50dc47d8369b632dab6746c271aee12ab8ac703f26fdf138a6b25edca1",
       "adapter_bytes": null,
       "artifact_repo": null,
       "artifact_revision": null,
       "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv; file hashes and archive hashes not independently verified in this phase"
+      "evidence": "Receipt metadata available, but corresponding adapter weights are not present locally and hashes are not independently verified.",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": false,
+        "adapter_config_sha256_verified_locally": false,
+        "archive_sha256_verified_locally": false,
+        "receipt_hashes_available": true,
+        "verification_source": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv only; checkpoint bytes unavailable locally",
+        "upload_ready": false
+      },
+      "source_checkpoint_archive": "NOT_FOUND_LOCALLY"
     },
     {
       "model_id": "q25vl7b-nb256-multi_only_s1-step1208",
@@ -103,12 +137,20 @@
       "archive_sha256": "2490c01fe67e6528f66c780df9a28b4a3c213a578576cded09596655a0ea5d5a",
       "adapter_sha256": "9009748a0b8371e5dd37a40b4c0be3b2f32c6c354dbbba2a5ceeef3ff4991a8d",
       "adapter_config_sha256": "59d3db7f4f89e4d1e9bf072da77023f1a7ebc9bdb94301d76b2d1aa8b19f38f4",
-      "adapter_bytes": 95262680,
+      "adapter_bytes": null,
       "artifact_repo": null,
       "artifact_revision": null,
       "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-189-multi-matched-combined-full-20261128T044501583514Z-step001208-evaluation-checkpoints.zip"
+      "evidence": "Receipt metadata available, but corresponding adapter weights are not present locally and hashes are not independently verified.",
+      "source_checkpoint_archive": "NOT_FOUND_LOCALLY",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": false,
+        "adapter_config_sha256_verified_locally": false,
+        "archive_sha256_verified_locally": false,
+        "receipt_hashes_available": true,
+        "verification_source": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv only; checkpoint bytes unavailable locally",
+        "upload_ready": false
+      }
     },
     {
       "model_id": "q25vl7b-nb256-uniform_s1-step1208",
@@ -123,14 +165,23 @@
       "image_max": 4,
       "max_new_tokens": 96,
       "source_artifact": "vinfqa-192-combined-matched-dev-eval-full-step001208-20261128T113525794687Z-evidence.zip",
-      "archive_sha256": null,
+      "archive_sha256": "e4c43e6a79f9bff8b197cbbf5e99b82cf1ae5810344be8c38aed7e4714f593ed",
       "adapter_sha256": "6c5062c8048b50bc5412b69f83d3425008eb0546b02cd194f57f8678ba504d2a",
-      "adapter_config_sha256": null,
+      "adapter_config_sha256": "f7acff98b4845495d82a1399d278cd3af748488579005c1b9b532eb2cf6dc606",
       "adapter_bytes": null,
       "artifact_repo": null,
       "artifact_revision": null,
       "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv; file hashes and archive hashes not independently verified in this phase"
+      "evidence": "Receipt metadata available, but corresponding adapter weights are not present locally and hashes are not independently verified.",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": false,
+        "adapter_config_sha256_verified_locally": false,
+        "archive_sha256_verified_locally": false,
+        "receipt_hashes_available": true,
+        "verification_source": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv only; checkpoint bytes unavailable locally",
+        "upload_ready": false
+      },
+      "source_checkpoint_archive": "NOT_FOUND_LOCALLY"
     },
     {
       "model_id": "q25vl7b-nb256-balanced_s1-step1208",
@@ -145,14 +196,23 @@
       "image_max": 4,
       "max_new_tokens": 96,
       "source_artifact": "vinfqa-192-combined-matched-dev-eval-full-step001208-20261128T113525794687Z-evidence.zip",
-      "archive_sha256": null,
+      "archive_sha256": "3f4765db6b1c41e461959df5e8d79f0afc21e889ac9c91c2f8903c69eaef5f59",
       "adapter_sha256": "179421abc128f92c768d15c5c1938d25aaf612f35e07b66dc600f61fda4dc2f5",
-      "adapter_config_sha256": null,
+      "adapter_config_sha256": "cb0b0c28bc8e48481b18f598e66c2862612cf4ff91267efcd3e0f6fc7b26a37c",
       "adapter_bytes": null,
       "artifact_repo": null,
       "artifact_revision": null,
       "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv; file hashes and archive hashes not independently verified in this phase"
+      "evidence": "Receipt metadata available, but corresponding adapter weights are not present locally and hashes are not independently verified.",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": false,
+        "adapter_config_sha256_verified_locally": false,
+        "archive_sha256_verified_locally": false,
+        "receipt_hashes_available": true,
+        "verification_source": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv only; checkpoint bytes unavailable locally",
+        "upload_ready": false
+      },
+      "source_checkpoint_archive": "NOT_FOUND_LOCALLY"
     },
     {
       "model_id": "q25vl7b-nb256-uniform_s2-step1208",
@@ -171,11 +231,22 @@
       "adapter_sha256": "d406de8a34301a37bd5189a054c20c743de2a9f147c126c5c8004ad57f5c4b0c",
       "adapter_config_sha256": "4698df832d21f6fbefb4cd2868d81439d6c61d334e28ae092cd884e8fb4f4e15",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-240-matched-budget-seed-replication-uniform-full-20261202T124331178406Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-240-matched-budget-seed-replication-uniform-full-20261202T124331178406Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q25vl7b-nb256-multi_only_s2-step1208",
@@ -194,11 +265,22 @@
       "adapter_sha256": "ee8131cf3c681edea4bd50bcbbe012430eece10aae51f35ca196297dc740bfec",
       "adapter_config_sha256": "8164c1bb8114c1a61d3d04a7162e47fb691f4df0f8645cff32b27b3097436c0f",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-240-matched-budget-seed-replication-multi_only-full-20261202T123422532109Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-240-matched-budget-seed-replication-multi_only-full-20261202T123422532109Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q25vl7b-nb256-multi_replay-step1208",
@@ -217,11 +299,22 @@
       "adapter_sha256": "548e5711e5292d8f907ac2083d80ffd02fac837d86e6e957cc7f8a6280d37290",
       "adapter_config_sha256": "d9e39d11d2c12775d3e0fea1abfd8a05768ff12b72de7cc41925baf211fa9ad9",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-243-domain-exposure-replay-full-20261202T185752912206Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-243-domain-exposure-replay-full-20261202T185752912206Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q25vl7b-nb256-single_only_s2-step1208",
@@ -240,11 +333,22 @@
       "adapter_sha256": "69b34492673e3b107ba7bc8009505e3a81d174301840a68d8ced6b5d2fe358d2",
       "adapter_config_sha256": "06e8e39379bf67d2522356b68b5273be377ad1f88649506a14378c24ce7aad70",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-250-single-only-seed-replication-full-20261203T180019143888Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-250-single-only-seed-replication-full-20261203T180019143888Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q25vl7b-nb256-frozen",
@@ -266,7 +370,15 @@
       "artifact_repo": null,
       "artifact_revision": null,
       "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv; file hashes and archive hashes not independently verified in this phase"
+      "evidence": "Frozen baseline is represented by the locked base model with adapters disabled; no dedicated checkpoint file; runtime path not yet certified against NB256.",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": false,
+        "adapter_config_sha256_verified_locally": false,
+        "archive_sha256_verified_locally": false,
+        "receipt_hashes_available": false,
+        "verification_source": "NB256 FINAL EVAL_PROTOCOL_RECEIPTS.csv only; checkpoint bytes unavailable locally",
+        "upload_ready": false
+      }
     },
     {
       "model_id": "q25vl7b-nb256-balanced_s2-step1208",
@@ -285,11 +397,22 @@
       "adapter_sha256": "e402fbc6aa12df0a068220704aea689bb36fd45f14cbe57d0dca03563d959d83",
       "adapter_config_sha256": "0450a420806cee91d4f6e0226015cf7ef79b8ed4e2cc312bea5383a67dc8a511",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-249-balanced-seed-replication-full-20261203T191935554393Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-249-balanced-seed-replication-full-20261203T191935554393Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q25vl7b-nb256-single_replay-step1208",
@@ -308,11 +431,22 @@
       "adapter_sha256": "554ee713a07aae2ace670a8776286790c6c418f2b9ed746be7bf1ee6d04b988f",
       "adapter_config_sha256": "40c606d31084ac788947197c07310221851ebb7b4b59ef2522f579475dbc5087",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
-      "status": "RESEARCH_ONLY",
-      "evidence": "NB256 FINAL receipt plus local checkpoint ZIP member SHA-256 independently verified",
-      "source_checkpoint_archive": "vinfqa-253-single-replay-full-20261203T201113546786Z-step001208-evaluation-checkpoints.zip"
+      "artifact_repo": "ptlocnguyen/vinfqa-nb256-private-artifacts",
+      "artifact_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080",
+      "status": "ARTIFACT_VERIFIED",
+      "evidence": "Local checkpoint archive/member/config SHA-256 matched receipt; uploaded private and all bytes re-read at pinned Hub revision. Runtime/GPU remain unverified.",
+      "source_checkpoint_archive": "vinfqa-253-single-replay-full-20261203T201113546786Z-step001208-evaluation-checkpoints.zip",
+      "artifact_verification": {
+        "adapter_file_sha256_verified_locally": true,
+        "adapter_config_sha256_verified_locally": true,
+        "archive_sha256_verified_locally": true,
+        "receipt_hashes_available": true,
+        "verification_source": "local evaluation-checkpoint ZIP compared with NB256 FINAL receipt",
+        "upload_ready": true,
+        "hub_readback_sha256_verified": true,
+        "hub_readback_revision": "03ba9b1185717bbe80aabc620060ba09cc2d8080"
+      },
+      "artifact_manifest_sha256": "772d39c92ef3fde5854ae245579c127563e84aa27fbf48e7ae3bbf014bbdb6ae"
     },
     {
       "model_id": "q35-9b-combined-uniform-e3-step9876",

@@ -1,5 +1,19 @@
 export const UI_MODEL_IDS = Object.freeze({V04:'s3-v04-4b',EXTENDED:'s3-extended-4b',M7:'m7-7b-nb136'});
 
+const NB256_MODELS = Object.freeze([
+  ['q25vl7b-nb256-frozen','Frozen · NB256','frozen',null],
+  ['q25vl7b-nb256-single_only_s1-step1208','Single-only · S1','single_only_s1',20261122],
+  ['q25vl7b-nb256-single_only_s2-step1208','Single-only · S2','single_only_s2',20261124],
+  ['q25vl7b-nb256-multi_only_s1-step1208','Multi-only · S1','multi_only_s1',20261122],
+  ['q25vl7b-nb256-multi_only_s2-step1208','Multi-only · S2','multi_only_s2',20261124],
+  ['q25vl7b-nb256-uniform_s1-step1208','Uniform · S1','uniform_s1',20261122],
+  ['q25vl7b-nb256-uniform_s2-step1208','Uniform · S2','uniform_s2',20261124],
+  ['q25vl7b-nb256-balanced_s1-step1208','Balanced · S1','balanced_s1',20261122],
+  ['q25vl7b-nb256-balanced_s2-step1208','Balanced · S2','balanced_s2',20261124],
+  ['q25vl7b-nb256-single_replay-step1208','Single-replay · NB256','single_replay',20261122],
+  ['q25vl7b-nb256-multi_replay-step1208','Multi-replay · NB256','multi_replay',20261122],
+]);
+
 // Client routing metadata only. Availability and token limits still come from /health.
 export const MODEL_REGISTRY = Object.freeze({
   [UI_MODEL_IDS.V04]:Object.freeze({shortName:'SSRC v04',backbone:'Qwen3-VL-4B',endpoint:'/infer',imageMin:1,imageMax:1,tokenLimits:[32]}),
@@ -7,6 +21,11 @@ export const MODEL_REGISTRY = Object.freeze({
   [UI_MODEL_IDS.M7]:Object.freeze({shortName:'M7 QLoRA 7B',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-multi',imageMin:2,imageMax:4,tokenLimits:[96]}),
   'q25vl7b-combined-uniform-e3-step9876':Object.freeze({shortName:'Combined Uniform E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_uniform',checkpoint:'E3 · 9876',trainingSeed:null}),
   'q25vl7b-combined-balanced-e3-step9876':Object.freeze({shortName:'Combined Balanced E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_balanced',checkpoint:'E3 · 9876',trainingSeed:null}),
+  ...Object.fromEntries(NB256_MODELS.map(([modelId,shortName,strategy,trainingSeed])=>[
+    modelId,Object.freeze({shortName,backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,
+      tokenLimits:[96],strategy,checkpoint:strategy==='frozen'?'NB256 · Frozen':'NB256 · 1208',trainingSeed,
+      researchOnly:true}),
+  ])),
 });
 
 export function researchCapabilities(healthPayload,imageCount) {

@@ -24,14 +24,17 @@ function render(payload,catalog){
   for(const item of catalog.models){
     if(models.some(model=>model.model_id===item.model_id))continue;
     const card=document.createElement('article');card.className='platform-card';
-    addText(card,'h2',item.model_id);
+    addText(card,'h2',MODEL_REGISTRY[item.model_id]?.shortName||item.model_id);
     const server=payload.capabilities?.models?.find(model=>model.model_id===item.model_id);
     const ready=payload.status==='ready'&&server?.enabled===true;
     addText(card,'span',ready?'Gateway công bố capability · kiểm tra backend trước khi chạy':item.status+' · không mở suy luận','platform-pill');
     addText(card,'p',`Backbone: ${item.backbone}`);
     addText(card,'p',`Chiến lược: ${item.strategy} · Seed: ${item.training_seed??'NOT_VERIFIED'} · Checkpoint: ${item.epoch??'—'} / bước ${item.optimizer_step}`);
     addText(card,'p',`Ảnh: ${item.image_min==null||item.image_max==null?'NOT_VERIFIED':`${item.image_min}–${item.image_max}`} · Giới hạn: ${item.max_new_tokens??'NOT_VERIFIED'} tokens`);
-    addText(card,'small',`Adapter SHA-256: ${item.adapter_sha256??'NOT_VERIFIED'} · Nguồn: ${item.source_artifact}`);
+    addText(card,'p',`Protocol: ${item.protocol_id??'NOT_VERIFIED'} · Base revision: ${item.base_revision??'NOT_VERIFIED'} · Artifact revision: ${item.artifact_revision??'chưa upload/pin'}`,'platform-muted');
+    const hashState=item.artifact_verification?.adapter_file_sha256_verified_locally
+      ?'weights/config được đối chiếu cục bộ với receipt':'weights chưa được xác minh độc lập';
+    addText(card,'small',`Model ID: ${item.model_id} · Adapter SHA-256: ${item.adapter_sha256??'không áp dụng'} · Config SHA-256: ${item.adapter_config_sha256??'NOT_VERIFIED'} · Archive SHA-256: ${item.archive_sha256??'NOT_VERIFIED'} · ${hashState} · Nguồn: ${item.source_artifact}`);
     cards.append(card);
   }
   status.textContent=payload.status==='ready'?'Capabilities đã đọc từ Gateway. Trạng thái backend cần kiểm tra riêng trước khi suy luận.':'Gateway đang tạm dừng; danh sách chỉ mô tả cấu hình được quảng bá.';
