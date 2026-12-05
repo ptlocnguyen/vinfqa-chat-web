@@ -36,10 +36,11 @@
       "adapter_sha256": "cbf4855bc3f8fb19a6943c17febeb3cc4064aa3fad5760038c284ebca9f520e3",
       "adapter_config_sha256": "b15712f630332c6b6d64547bd16ebbe626b9c678dc20c0d0f0295c0d97fe74aa",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
+      "artifact_repo": "ptlocnguyen/vinfqa-combined-e3-private-artifacts",
+      "artifact_revision": "43b76237456692968ccbf04334a02d0a0de4e39e",
       "status": "ARTIFACT_VERIFIED",
-      "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed"
+      "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed",
+      "artifact_manifest_sha256": "d87b10ea221a9da8187d485f55965ea5fa1c32eead362378fffa877107d83b21"
     },
     {
       "model_id": "q25vl7b-combined-balanced-e3-step9876",
@@ -58,10 +59,11 @@
       "adapter_sha256": "270525e5539561d224ba08d96db7a75ad4c6255b4f395865632e36e383c9fab0",
       "adapter_config_sha256": "f6680363b05e1801607d3f340ef68a44e33f1203987bd31f8cb379298f16b3a5",
       "adapter_bytes": 95262680,
-      "artifact_repo": null,
-      "artifact_revision": null,
+      "artifact_repo": "ptlocnguyen/vinfqa-combined-e3-private-artifacts",
+      "artifact_revision": "43b76237456692968ccbf04334a02d0a0de4e39e",
       "status": "ARTIFACT_VERIFIED",
-      "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed"
+      "evidence": "NB194 checkpoint receipts; local ZIP member SHA-256 independently computed",
+      "artifact_manifest_sha256": "d87b10ea221a9da8187d485f55965ea5fa1c32eead362378fffa877107d83b21"
     },
     {
       "model_id": "q25vl7b-nb256-single_only_s1-step1208",
