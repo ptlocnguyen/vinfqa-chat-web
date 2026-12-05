@@ -35,7 +35,7 @@ try{
       wakeCalls++;assert.equal(route.request().method(),'POST');
       assert.match(route.request().postData()||'',/model_id/);assert.match(route.request().postData()||'',/turnstile/);
       const modelId=['s3-v04-4b','m7-7b-nb136','s3-extended-4b'].find(id=>route.request().postData().includes(id));
-      backendState='Starting';return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'OK',model_id:modelId,backend:{status:'Starting',checked_at:new Date().toISOString()}})});
+      backendState='WakeRequested';return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'OK',model_id:modelId,backend:{status:'WakeRequested',reason:'wake_requested',space_status:'Sleeping',wake_requested_at:new Date().toISOString(),checked_at:new Date().toISOString()}})});
     }
     if(url.pathname.startsWith('/infer')){inferenceCalls++;return route.abort();}
     return route.abort();
@@ -43,18 +43,26 @@ try{
   const base=`http://127.0.0.1:${server.address().port}`;
   const chat=await context.newPage();const errors=[];chat.on('pageerror',error=>errors.push(error.message));
   await chat.goto(base);await chat.locator('#backendWake').waitFor({state:'visible'});
+  const shortcut=await chat.locator('#newChat > span:nth-child(2)').boundingBox();
+  const shortcutHint=await chat.locator('#newChat .kbd').boundingBox();
+  assert.ok(shortcut.x+shortcut.width<=shortcutHint.x+1,'Ctrl+K hint must not overlap the new-chat label');
+  assert.deepEqual(await chat.locator('.token-option').evaluateAll(nodes=>nodes.filter(node=>!node.hidden).map(node=>node.innerText.trim())),['32']);
   await chat.locator('.attachment-menu > summary').click();await chat.locator('#loadSampleImages').click();
   await chat.locator('.selected-image-card').first().waitFor();await chat.locator('#questionInput').fill('Giá trị tháng 2 là bao nhiêu?');
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
   await chat.locator('#openVerification').click();await chat.waitForFunction(()=>window.__mockWidget);
   await chat.evaluate(()=>window.__mockWidget.callback('mock-verified-token'));
   await chat.locator('#backendWake').click();
-  await chat.waitForFunction(()=>document.querySelector('#backendWarningText')?.textContent.includes('Backend đang khởi động'));
+  await chat.waitForFunction(()=>document.querySelector('#backendWarningText')?.textContent.includes('Đã gửi yêu cầu đánh thức'));
   assert.equal(await chat.locator('#questionInput').inputValue(),'Giá trị tháng 2 là bao nhiêu?');
   assert.equal(await chat.locator('#imageChip img').count(),1);
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
   assert.equal(wakeCalls,1);assert.equal(inferenceCalls,0);
   backendState='Ready';await chat.reload();await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
+  chat.on('dialog',dialog=>dialog.accept());
+  await chat.locator('.model-menu > summary').click();
+  await chat.getByRole('button',{name:/Extended 4B/}).click();
+  assert.deepEqual(await chat.locator('.token-option').evaluateAll(nodes=>nodes.filter(node=>!node.hidden).map(node=>node.innerText.trim())),['64','128']);
   await chat.close();
 
   backendState='Sleeping';const lab=await context.newPage();lab.on('pageerror',error=>errors.push(error.message));

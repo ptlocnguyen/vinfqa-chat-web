@@ -32,7 +32,7 @@ try{
       {model_id:'m7-7b-nb136',enabled:false,max_new_tokens:[96]},
       ...['q25vl7b-combined-uniform-e3-step9876','q25vl7b-combined-balanced-e3-step9876','q25vl7b-nb256-uniform_s1-step1208'].map(model_id=>({model_id,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]})),
     ],max_new_tokens:[32,64,128]}})});
-    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},inference_drain:{status:'DRAINED',active_leases:0,lease_expires_at:null},deployment:{maintenance:{extended:false,m7:false,combined:false,nb256:true},worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
+    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'Ready',space_id:'v04',space_status:'Running',space_stage:'RUNNING'},'s3-extended-4b':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'},'m7-7b-nb136':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},inference_drain:{status:'DRAINED',active_leases:0,lease_expires_at:null},deployment:{maintenance:{extended:false,m7:false,combined:false,nb256:true},worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
     if(path==='/admin/backend/wake'){
       wakeCalls++;assert.equal(route.request().method(),'POST');
       const modelId=route.request().postDataJSON().model_id;
@@ -57,7 +57,8 @@ try{
   await page.evaluate(()=>sessionStorage.setItem('vinfqa.auth.tab-session',JSON.stringify({access_token:'fixture.jwt',refresh_token:'fixture-refresh',expires_at:Math.floor(Date.now()/1000)+3600})));
   await page.reload();await page.getByText('không có quyền Admin').waitFor();
   adminStatus=200;await page.reload();await page.getByText('Đã xác minh quyền Admin').waitFor();
-  assert.match(await page.locator('#adminBackends').innerText(),/M7 QLoRA 7B: Sleeping/);
+  assert.match(await page.locator('#adminBackends').innerText(),/Space Extended · Sleeping/);
+  assert.match(await page.locator('#adminBackends').innerText(),/M7 QLoRA 7B: Đang ngủ/);
   assert.match(await page.locator('#adminGateway').innerText(),/Gateway: ready/);
   assert.match(await page.locator('#adminQuota').innerText(),/200 \/ 300 giây/);
   assert.match(await page.locator('#adminDeployment').innerText(),/aaaaaaaa/);
@@ -67,7 +68,7 @@ try{
   assert.match(await page.locator('#adminRegistry').innerText(),/SSRC v04/);
   assert.match(await page.locator('#adminEvents').innerText(),/UPSTREAM_FAILURE/);
   const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/admin/backend/wake'));
-  await page.getByRole('button',{name:'Đánh thức M7 QLoRA 7B'}).click();await wakeResponse;
+  await page.getByRole('button',{name:'Đánh thức Space Extended'}).click();await wakeResponse;
   await page.getByText('Đã xác minh quyền Admin').waitFor();
   assert.equal(wakeCalls,1);
   if(screenshots)await page.screenshot({path:`${screenshots}/platform-admin-desktop-mock.png`,fullPage:true});

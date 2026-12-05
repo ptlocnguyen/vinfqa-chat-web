@@ -21,7 +21,7 @@ export async function wakeBackend(apiBase,modelId,turnstileToken){
   const payload=await response.json();
   if(!response.ok)throw Error(typeof payload?.code==='string'?payload.code:'BACKEND_WAKE_FAILED');
   if(payload?.status!=='OK'||payload.model_id!==modelId||
-      !['Sleeping','Starting','Ready','Unavailable','NOT_VERIFIED'].includes(payload.backend?.status))
+      !['Sleeping','WakeRequested','Starting','Ready','Unavailable','NOT_VERIFIED'].includes(payload.backend?.status))
     throw Error('BACKEND_WAKE_CONTRACT');
   return payload.backend;
 }

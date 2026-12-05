@@ -4,21 +4,55 @@ import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
 import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs';
-import {nextStartupPollMs} from './platform-lifecycle.mjs';
+import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs';
 import {parseResearchArchive,summarizeResearchArchive} from './research-archive.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
 const $=selector=>document.querySelector(selector);
 const refs={gateway:$('#researchGateway'),backend:$('#researchBackend'),notice:$('#researchNotice'),library:$('#sampleLibrary'),images:$('#researchImages'),imageCount:$('#imageCount'),hashStatus:$('#imageHashStatus'),files:$('#researchFiles'),drop:$('#researchDrop'),trials:$('#researchTrials'),capability:$('#researchCapability'),verify:$('#researchVerify'),widget:$('#researchWidget'),retry:$('#researchRetry'),turnstileStatus:$('#researchTurnstileStatus')};
-const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0,backendState:'NOT_VERIFIED',backendTimer:null,startupPolls:0,wakeBusy:false};
+const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0,backendState:'NOT_VERIFIED',backendTimer:null,backendWakeRetryTimer:null,startupPolls:0,wakeBusy:false};
+let backendWaitClock=null,backendDisplayDetails={};
 const apiBase=typeof cfg.API_BASE_URL==='string'?cfg.API_BASE_URL.replace(/\/$/,''):'';
 const configured=/^https:\/\//.test(apiBase)&&Boolean(cfg.TURNSTILE_SITE_KEY);
 const models=()=>compatibleModels(state.health,state.images.length);
 const note=(message,type='info')=>{refs.notice.textContent=message;refs.notice.hidden=!message;refs.notice.dataset.type=type;};
 const safeCode=value=>typeof value==='string'&&/^[A-Z0-9_]{2,64}$/.test(value)?value:null;
 const escapeAttribute=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+function updateResearchBackendHint(status,details={}){
+  state.backendState=status;backendDisplayDetails=details;
+  if(backendWaitClock)clearInterval(backendWaitClock);
+  const render=()=>renderResearchBackendHint(status,backendDisplayDetails);
+  render();
+  if(isBackendWaiting(status)&&details.wake_requested_at)backendWaitClock=setInterval(render,1000);
+}
+function renderResearchBackendHint(status,details={}){
+  const hint=$('#researchBackendHint');const button=$('#researchBackendWake');
+  hint.hidden=status==='Ready';
+  const checked=typeof details.checked_at==='string'&&!Number.isNaN(Date.parse(details.checked_at))
+    ?` · kiểm tra ${new Date(details.checked_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}`:'';
+  const elapsed=details.wake_requested_at?formatWaitElapsed(details.wake_requested_at):'';
+  const wait=elapsed?` Đã chờ ${elapsed}; chưa có ETA.`:'';
+  const text=hint.querySelector('span');
+  text.textContent=status==='Sleeping'?'Space đang ngủ. Đánh thức trước khi gửi lượt thử.'
+    :status==='WakeRequested'?`Đã yêu cầu đánh thức; đang xác minh Space.${wait}`
+    :status==='Starting'?`Space đang khởi động${details.space_stage?` (${details.space_stage})`:''}; lượt thử chưa được gửi.${wait}`
+    :status==='Unavailable'&&details.reason==='startup_timeout'?'Khởi động quá thời gian chờ. Kiểm tra Space rồi thử lại thủ công.'
+    :status==='Unavailable'&&details.reason==='space_paused'?'Space đang Pause; chỉ chủ sở hữu có thể tiếp tục runtime.'
+    :status==='Unavailable'?'Backend không khả dụng. Kiểm tra lại sau; lượt thử chưa được gửi.'
+    :status==='NOT_VERIFIED'&&details.reason==='model_endpoint_not_checked'&&details.space_status==='Running'?'Space đang chạy. Endpoint sẽ được kiểm tra khi bạn gửi lượt thử; chưa sẵn sàng thì Gateway sẽ từ chối trước inference.'
+    :'Chưa xác minh được backend. Gateway sẽ từ chối trước inference nếu endpoint chưa sẵn sàng.';
+  text.textContent+=checked;
+  const retryable=status==='Sleeping'||(status==='Unavailable'&&['startup_timeout','wake_response_unverified','wake_request_failed','wake_redirect_unverified','wake_http_rejected','wake_cooldown'].includes(details.reason));
+  button.hidden=!retryable;button.textContent=status==='Sleeping'?'Đánh thức backend':'Thử lại';
+  const retryMs=Number.isFinite(details.wake_retry_after_ms)?Math.max(0,details.wake_retry_after_ms):0;
+  button.disabled=retryMs>0;button.title=retryMs?`Thử lại sau khoảng ${Math.ceil(retryMs/1000)} giây`:'';
+  clearTimeout(state.backendWakeRetryTimer);
+  if(retryMs>0)state.backendWakeRetryTimer=setTimeout(()=>{
+    if(button.isConnected&&button.hidden===false){button.disabled=false;button.title='';}
+  },retryMs);
+}
 async function checkBackendStatus(modelId,force=false){
-  if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;state.backendState='NOT_VERIFIED';refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';$('#researchBackendHint').hidden=true;return;}
+  if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;updateResearchBackendHint('NOT_VERIFIED');refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';return;}
   if(!force&&state.backendModelId===modelId)return;
   if(state.backendModelId!==modelId){clearTimeout(state.backendTimer);state.startupPolls=0;state.backendState='NOT_VERIFIED';}
   state.backendModelId=modelId;const epoch=++state.backendEpoch;
@@ -26,15 +60,15 @@ async function checkBackendStatus(modelId,force=false){
   try{
     const data=await backendStatus(apiBase,modelId);
     if(epoch!==state.backendEpoch)return;
-    const status=['Ready','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
-    state.backendState=status;$('#researchBackendHint').hidden=status!=='Sleeping';
-    refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${status}`;
+    const status=['Ready','WakeRequested','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    updateResearchBackendHint(status,data.backend||{});
+    refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${backendStatusLabel(status,data.backend?.reason)}`;
     refs.backend.dataset.state=status.toLowerCase();
     refs.backend.title=data.backend?.checked_at?`Kiểm tra: ${data.backend.checked_at}`:'Chưa xác minh thời điểm kiểm tra';
     const delay=nextStartupPollMs(status,state.startupPolls);
     if(delay){state.startupPolls++;state.backendTimer=setTimeout(()=>void checkBackendStatus(modelId,true),delay);}
-    else if(status!=='Starting')state.startupPolls=0;
-  }catch{if(epoch===state.backendEpoch){state.backendState='NOT_VERIFIED';$('#researchBackendHint').hidden=true;refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';}}
+    else if(!isBackendWaiting(status))state.startupPolls=0;
+  }catch{if(epoch===state.backendEpoch){state.backendState='NOT_VERIFIED';updateResearchBackendHint('NOT_VERIFIED');refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';}}
 }
 async function wakeSelectedBackend(){
   if(state.wakeBusy||state.busy||!configured)return;
@@ -45,10 +79,10 @@ async function wakeSelectedBackend(){
   const token=state.turnstileToken;consumeVerification();
   try{
     const backend=await wakeBackend(apiBase,modelId,token);
-    note(`Backend ${backend.status}. Bộ ảnh và các lượt thử được giữ nguyên; đợi Ready rồi xác minh mới để gửi thủ công.`);
+    note(`${backendStatusLabel(backend.status,backend.reason)}. Bộ ảnh và các lượt thử được giữ nguyên; không tự gửi inference.`);
     await checkBackendStatus(modelId,true);
   }catch{note('Chưa xác minh được yêu cầu đánh thức. Bộ ảnh và câu hỏi được giữ nguyên; không tự gửi lại.','error');await checkBackendStatus(modelId,true);}
-  finally{state.wakeBusy=false;$('#researchBackendWake').disabled=false;}
+  finally{state.wakeBusy=false;renderResearchBackendHint(state.backendState,backendDisplayDetails);}
 }
 
 async function loadHealth(){
@@ -263,7 +297,7 @@ async function runTrial(id){
   const validation=validateResearchTrial(trial,state.images,models());if(validation){note(validation,'error');return;}
   try{
     const stateNow=await backendStatus(apiBase,trial.modelId);
-    if(stateNow.backend?.status!=='Ready'){
+    if(!canSubmitForBackendVerification(stateNow.backend?.status,stateNow.backend)){
       state.backendModelId=null;await checkBackendStatus(trial.modelId,true);
       note(stateNow.backend?.status==='Sleeping'?'Backend đang ngủ. Đánh thức trước, giữ nguyên lượt thử.':'Backend chưa Ready. Giữ nguyên lượt thử và kiểm tra lại trạng thái.','error');return;
     }
