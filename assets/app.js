@@ -7,7 +7,7 @@ import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.m
 import {recallQuestion} from './question-recall.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
 import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs';
-import {nextStartupPollMs} from './platform-lifecycle.mjs';
+import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs';
 
 const cfg = window.VINFQA_PUBLIC_CONFIG || {};
 const $ = (selector) => document.querySelector(selector);
@@ -24,7 +24,7 @@ const state = {
   configured: /^https:\/\//.test(cfg.API_BASE_URL || '') && Boolean(cfg.TURNSTILE_SITE_KEY), serviceReady: false,
   healthAttempt: 0, healthTimer: null, turnstileStartedAt: 0, turnstileTimer: null,
   turnstileEpoch:0,turnstileTheme:'',turnstileNeedsReset:false,turnstileErrorCode:'',
-  backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,backendState:'NOT_VERIFIED',startupPolls:0,
+  backendStatusTimer:null, backendStatusBusy:false, backendStatusQueued:false,backendState:'NOT_VERIFIED',backendDetails:null,backendWaitClock:null,backendWakeRetryTimer:null,startupPolls:0,
   authSession: null,
   persistenceV3:false,
   persistenceV3Write:false,
@@ -561,14 +561,14 @@ function syncTokenControls() {
     return;
   }
   const allowed=state.models.filter(item=>item.enabled&&[UI_MODEL_IDS.V04,UI_MODEL_IDS.EXTENDED].includes(item.model_id)).flatMap(item=>item.max_new_tokens);
-  const selected = selectedMaxNewTokens();
+  const modelLimits=model?.max_new_tokens||[];
   for (const input of refs.tokenInputs) {
-    const value = Number(input.value); const supported = allowed.includes(value);
+    const value = Number(input.value); const supported = modelLimits.includes(value)&&allowed.includes(value);
     input.disabled = state.busy || !supported;
-    input.closest('.token-option').hidden=false;
-    input.title=supported?(value===32?'SSRC v04':'Extended Demo'):`${value} tokens chưa khả dụng theo Gateway`;
+    input.closest('.token-option').hidden=!modelLimits.includes(value);
+    input.title=`${value} tokens · ${supported?'được Gateway hỗ trợ':'chưa khả dụng theo Gateway'}`;
   }
-  refs.tokenStatus.textContent='32 tokens dùng SSRC v04; 64/128 tokens dùng Extended 4B khi Gateway cho phép.';
+  refs.tokenStatus.textContent=`${MODEL_REGISTRY[model?.model_id]?.shortName||'Model'}: ${modelLimits.join('/')} tokens theo capability Gateway.`;
 }
 function createSessionImageNode(session) {
   const images=imagesOf(session);
@@ -691,7 +691,7 @@ function updateSendState() {
   const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = session.deletePending || session.modelUnverified || (sessionLocked(session) && !images.length);
   const tokenLimitSupported = Boolean(model?.enabled&&model.max_new_tokens.includes(selectedMaxNewTokens()));
   const imageCountReady=Boolean(model&&validateImageCount(model,images.length));
-  refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || state.backendState!=='Ready' || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
+  refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
   refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : 'Gửi câu hỏi';
   refs.question.disabled = state.busy || unavailable;
   refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.image_max>1?`Chọn ${model.image_min}–${model.image_max} ảnh rồi đặt câu hỏi…`:'Chọn một ảnh rồi đặt câu hỏi…'));
@@ -796,7 +796,7 @@ async function send() {
   if(session?.deletePending){showError('Hội thoại đang chờ xóa; không thể gửi thêm.');return;}
   if(session?.modelUnverified){showError('Model lịch sử chưa xác minh; hãy tạo hội thoại mới.');return;}
   if(!model){showError('Mã mô hình của phiên không còn được hỗ trợ. Hãy tạo cuộc trò chuyện mới.');return;}
-  if (!state.configured || state.busy || state.backendState!=='Ready' || !validateImageCount(model,images.length) || !question || !state.turnstileToken) return;
+  if (!state.configured || state.busy || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !validateImageCount(model,images.length) || !question || !state.turnstileToken) return;
   const isFirstTurn = !sessionLocked(session);
   const maxNewTokens = selectedMaxNewTokens();
   if (!model.enabled||!model.max_new_tokens.includes(maxNewTokens)) {
@@ -847,9 +847,12 @@ async function send() {
     let payload;
     try { payload = await response.json(); } catch { throw Error('Gateway trả về dữ liệu không hợp lệ.'); }
     if (!response.ok) {
-      if(payload.backend_status==='Starting')restoreQuestion=true;
+      if(Object.hasOwn(BACKEND_STATUS_LABELS,payload.backend_status)&&payload.backend_status!=='Ready')restoreQuestion=true;
       if(Object.hasOwn(BACKEND_STATUS_LABELS,payload.backend_status)) {
-        setBackendLifecycleStatus(payload.backend_status,payload.timestamp);
+        const details={status:payload.backend_status,reason:payload.backend_reason,checked_at:payload.backend_checked_at||payload.timestamp,
+          space_status:payload.backend_space_status,space_stage:payload.backend_space_stage,
+          wake_requested_at:payload.backend_wake_requested_at,elapsed_ms:payload.backend_elapsed_ms,wake_retry_after_ms:payload.backend_wake_retry_after_ms};
+        setBackendLifecycleStatus(payload.backend_status,details.checked_at,details);
         const delay=nextStartupPollMs(payload.backend_status,state.startupPolls);
         if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}
       }
@@ -917,24 +920,50 @@ function setServiceState(ready, label) {
   const menu=document.querySelector('.system-menu');
   if(menu){menu.dataset.gateway=ready?'ready':'unavailable';if(!ready)menu.dataset.state='unavailable';}
 }
-const BACKEND_STATUS_LABELS=Object.freeze({Sleeping:'Backend đang ngủ',Starting:'Backend đang khởi động',Ready:'Backend sẵn sàng',Unavailable:'Backend không khả dụng',NOT_VERIFIED:'Backend chưa xác minh'});
-function setBackendLifecycleStatus(status,checkedAt) {
+const BACKEND_STATUS_LABELS=Object.freeze({Sleeping:'Backend đang ngủ',WakeRequested:'Đã yêu cầu đánh thức',Starting:'Backend đang khởi động',Ready:'Backend sẵn sàng',Unavailable:'Backend không khả dụng',NOT_VERIFIED:'Backend chưa xác minh'});
+let backendWaitClock=null;
+function backendWarningText(status,details=state.backendDetails){
+  const elapsed=details?.wake_requested_at?formatWaitElapsed(details.wake_requested_at):'';
+  const elapsedLabel=elapsed?` Đã chờ ${elapsed}; chưa có ETA đáng tin cậy.`:'';
+  if(status==='Sleeping')return 'Space đang ngủ. Bấm Đánh thức; ảnh và câu hỏi hiện tại sẽ được giữ nguyên.';
+  if(status==='WakeRequested')return `Đã gửi yêu cầu đánh thức. Đang kiểm tra trạng thái Space.${elapsedLabel}`;
+  if(status==='Starting')return `Space đang khởi động${details?.space_stage?` (${details.space_stage})`:''}; model sẽ Ready sau khi endpoint Gradio sẵn sàng.${elapsedLabel}`;
+  if(status==='Unavailable'&&details?.reason==='startup_timeout')return `Hết thời gian chờ khởi động (${elapsed||'10 phút'}). Không có inference nào được gửi; kiểm tra Space rồi thử lại thủ công.`;
+  if(status==='Unavailable'&&details?.reason==='space_paused')return 'Space đang Pause. Chỉ chủ sở hữu có thể khởi động lại từ Hugging Face; mở mục Admin để xem thao tác.';
+  if(status==='Unavailable'&&details?.reason?.startsWith('wake_'))return 'Chưa xác nhận được việc đánh thức Space. Request HTTP không chứng minh runtime đã khởi động; kiểm tra lại sau cooldown.';
+  if(status==='Unavailable')return 'Backend không khả dụng. Xem thời điểm kiểm tra và mã trạng thái trong menu hệ thống.';
+  if(status==='NOT_VERIFIED'&&details?.reason==='model_endpoint_not_checked'&&details?.space_status==='Running')return 'Space đang chạy. Endpoint model sẽ được kiểm tra khi bạn gửi; Gateway chỉ gọi inference nếu endpoint đã sẵn sàng.';
+  if(status==='NOT_VERIFIED')return 'Chưa xác minh được trạng thái backend; Gateway sẽ fail closed nếu endpoint chưa sẵn sàng.';
+  return '';
+}
+function setBackendLifecycleStatus(status,checkedAt,details=null) {
   if(!refs.backendLifecycleStatus)return;
   const known=Object.hasOwn(BACKEND_STATUS_LABELS,status)?status:'NOT_VERIFIED';
   state.backendState=known;
-  if(known!=='Starting')state.startupPolls=0;
-  refs.backendLifecycleStatus.dataset.state=known==='Ready'?'ready':known==='Starting'?'starting':known==='Sleeping'?'sleeping':known==='Unavailable'?'unavailable':'unknown';
+  state.backendDetails=details||null;
+  if(!isBackendWaiting(known))state.startupPolls=0;
+  refs.backendLifecycleStatus.dataset.state=known==='Ready'?'ready':isBackendWaiting(known)?'starting':known==='Sleeping'?'sleeping':known==='Unavailable'?'unavailable':'unknown';
   const menu=document.querySelector('.system-menu');
-  if(menu)menu.dataset.state=known==='Ready'&&state.serviceReady?'ready':known==='Starting'||known==='Sleeping'?'starting':known==='Unavailable'||!state.serviceReady?'unavailable':'unknown';
+  if(menu)menu.dataset.state=known==='Ready'&&state.serviceReady?'ready':isBackendWaiting(known)||known==='Sleeping'?'starting':known==='Unavailable'||!state.serviceReady?'unavailable':'unknown';
   const checked=typeof checkedAt==='string'&&!Number.isNaN(Date.parse(checkedAt))?` · kiểm tra ${new Date(checkedAt).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}`:'';
-  refs.backendLifecycleStatus.lastElementChild.textContent=' '+BACKEND_STATUS_LABELS[known]+checked;
+  refs.backendLifecycleStatus.lastElementChild.textContent=' '+backendStatusLabel(known,details?.reason)+checked;
   const warning=document.querySelector('#backendComposerWarning');
   if(warning){
-    warning.hidden=!['Starting','Sleeping','Unavailable'].includes(known);
-    $('#backendWake').hidden=known!=='Sleeping';
-    $('#backendWarningText').textContent=known==='Sleeping'?'Backend đang ngủ. Đánh thức trước rồi gửi câu hỏi khi Ready.'
-      :known==='Starting'?'Backend đang khởi động. Giữ câu hỏi và gửi khi sẵn sàng.'
-      :'Backend chưa khả dụng. Vui lòng kiểm tra lại sau.';
+    warning.hidden=known==='Ready';
+    const wakeButton=$('#backendWake');
+    const retryable=known==='Sleeping'||(known==='Unavailable'&&['startup_timeout','wake_response_unverified','wake_request_failed','wake_redirect_unverified','wake_http_rejected','wake_cooldown'].includes(details?.reason));
+    wakeButton.hidden=!retryable;
+    wakeButton.textContent=known==='Sleeping'?'Đánh thức backend':'Thử đánh thức lại';
+    const retryMs=Number.isFinite(details?.wake_retry_after_ms)?Math.max(0,details.wake_retry_after_ms):0;
+    wakeButton.disabled=retryMs>0;
+    wakeButton.title=retryMs>0?`Có thể thử lại sau khoảng ${Math.ceil(retryMs/1000)} giây`:'';
+    if(state.backendWakeRetryTimer)clearTimeout(state.backendWakeRetryTimer);
+    if(retryMs>0)state.backendWakeRetryTimer=setTimeout(()=>{wakeButton.disabled=false;wakeButton.title=''},retryMs);
+    $('#backendWarningText').textContent=backendWarningText(known,details);
+  }
+  if(backendWaitClock)clearInterval(backendWaitClock);
+  if(isBackendWaiting(known)&&details?.wake_requested_at){
+    backendWaitClock=setInterval(()=>{const text=$('#backendWarningText');if(text)text.textContent=backendWarningText(known,details);},1000);
   }
   updateSendState();
 }
@@ -948,8 +977,8 @@ $('#backendWake').onclick=async()=>{
   const token=state.turnstileToken;resetChallenge();
   try{
     const backend=await wakeBackend(cfg.API_BASE_URL,modelId,token);
-    if(currentModel()?.model_id===modelId){setBackendLifecycleStatus(backend.status,backend.checked_at);const delay=nextStartupPollMs(backend.status,state.startupPolls);if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}}
-    showError(backend.status==='Ready'?'Backend đã sẵn sàng. Xác minh Turnstile mới rồi gửi câu hỏi.':'Đã yêu cầu đánh thức. Câu hỏi và ảnh được giữ nguyên; chờ Ready, xác minh Turnstile mới rồi gửi thủ công.');
+    if(currentModel()?.model_id===modelId){setBackendLifecycleStatus(backend.status,backend.checked_at,backend);const delay=nextStartupPollMs(backend.status,state.startupPolls);if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}}
+    showError(backend.status==='Ready'?'Backend đã sẵn sàng. Xác minh Turnstile mới rồi gửi câu hỏi thủ công.':backendWarningText(backend.status,backend));
   }catch{showError('Chưa xác minh được yêu cầu đánh thức. Câu hỏi và ảnh vẫn được giữ nguyên; không tự gửi lại.');void checkBackendStatus();}
   finally{backendWakeBusy=false;$('#backendWake').disabled=false;}
 };
@@ -963,7 +992,7 @@ async function checkBackendStatus() {
   try {
     const data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS);
     const status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
-    if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus(status,data.backend?.checked_at);else state.backendStatusQueued=true;
+    if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus(status,data.backend?.checked_at,data.backend);else state.backendStatusQueued=true;
     const delay=nextStartupPollMs(status,state.startupPolls);
     if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}
   } catch {

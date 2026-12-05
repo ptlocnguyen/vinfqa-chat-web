@@ -1,5 +1,6 @@
 import {getSession} from './supabase-auth.js';
 import {MODEL_REGISTRY} from './model-registry.mjs';
+import {backendStatusLabel,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs';
 
 const byId=id=>document.getElementById(id);
 const status=byId('adminStatus');
@@ -17,17 +18,20 @@ async function wake(modelId){
     });
     if(!response.ok)throw Error('WAKE_UNAVAILABLE');
     const data=await response.json();
-    if(data.model_id!==modelId||!['Sleeping','Starting','Ready','Unavailable','NOT_VERIFIED'].includes(data.backend?.status))throw Error('WAKE_CONTRACT');
-    status.textContent=`${MODEL_REGISTRY[modelId].shortName}: ${data.backend.status}. Không có inference nào được gửi.`;
-    // Explicit wake only: at most six status reads, then stop. No keep-alive.
-    for(let attempt=0;attempt<6&&['Sleeping','Starting'].includes(data.backend.status);attempt++){
-      await new Promise(resolve=>setTimeout(resolve,10000));
+    if(data.model_id!==modelId||!['Sleeping','WakeRequested','Starting','Ready','Unavailable','NOT_VERIFIED'].includes(data.backend?.status))throw Error('WAKE_CONTRACT');
+    status.textContent=`${MODEL_REGISTRY[modelId].shortName}: ${backendStatusLabel(data.backend.status,data.backend.reason)}. Không có inference nào được gửi.`;
+    // Explicit request only; shared bounded backoff reads status and never calls inference.
+    let attempt=0;
+    while(isBackendWaiting(data.backend.status)){
+      const delay=nextStartupPollMs(data.backend.status,attempt++);if(delay===null)break;
+      await new Promise(resolve=>setTimeout(resolve,delay));
       const check=await fetch(`${api.replace(/\/$/,'')}/backend-status?model_id=${encodeURIComponent(modelId)}`,{cache:'no-store',signal:AbortSignal.timeout(12000)});
       if(!check.ok)break;
       const result=await check.json();
       if(result.model_id!==modelId)break;
       data.backend=result.backend;
-      status.textContent=`${MODEL_REGISTRY[modelId].shortName}: ${data.backend?.status||'NOT_VERIFIED'}. Không có inference nào được gửi.`;
+      const elapsed=data.backend?.wake_requested_at?` · đã chờ ${formatWaitElapsed(data.backend.wake_requested_at)}`:'';
+      status.textContent=`${MODEL_REGISTRY[modelId].shortName}: ${backendStatusLabel(data.backend?.status,data.backend?.reason)}${elapsed}. Không có inference nào được gửi.`;
     }
     await refresh();
   }catch{status.textContent='Chưa xác minh được yêu cầu khởi động. Không tự gửi lại.';}
@@ -63,14 +67,29 @@ async function refresh(){
         ? 'Inference drain: DRAINING · '+active+' active lease(s)'+drainTime
         : 'Inference drain: NOT_VERIFIED';
     const list=byId('adminBackends');list.replaceChildren();
-    for(const [id,backend] of Object.entries(data.backends||{})){
-      if(!MODEL_REGISTRY[id])continue;
-      const p=document.createElement('p');p.textContent=`${MODEL_REGISTRY[id].shortName}: ${backend?.status||'NOT_VERIFIED'} · kiểm tra ${backend?.checked_at||'NOT_VERIFIED'}`;list.append(p);
-      if(backend?.status==='Sleeping'){
-        const button=document.createElement('button');button.type='button';button.className='platform-button';
-        button.textContent=`Đánh thức ${MODEL_REGISTRY[id].shortName}`;
-        button.addEventListener('click',()=>wake(id));list.append(button);
+    const rows=Object.entries(data.backends||{}).filter(([id])=>MODEL_REGISTRY[id]);
+    for(const spaceId of ['v04','extended']){
+      const members=rows.filter(([id,backend])=>backend?.space_id===spaceId||(!backend?.space_id&&(spaceId==='v04'?id==='s3-v04-4b':id!=='s3-v04-4b')));
+      if(!members.length)continue;
+      const physical=members.find(([id])=>id===(spaceId==='v04'?'s3-v04-4b':'s3-extended-4b'))?.[1]||members[0][1];
+      const card=document.createElement('section');card.className='admin-space-status';
+      const heading=document.createElement('h3');heading.textContent=`Space ${spaceId==='v04'?'SSRC v04':'Extended'} · ${physical?.space_status||backendStatusLabel(physical?.status,physical?.reason)}`;card.append(heading);
+      const meta=document.createElement('p');
+      const checked=physical?.checked_at||'NOT_VERIFIED';
+      const elapsed=physical?.wake_requested_at?` · khởi động đã chờ ${formatWaitElapsed(physical.wake_requested_at)}`:'';
+      meta.textContent=`Runtime ${physical?.space_stage||'chưa xác minh'} · kiểm tra ${checked}${elapsed}${physical?.reason?` · ${physical.reason}`:''}`;card.append(meta);
+      const models=document.createElement('ul');
+      for(const [id,backend] of members){const item=document.createElement('li');item.textContent=`${MODEL_REGISTRY[id].shortName}: ${backendStatusLabel(backend?.status,backend?.reason)} · endpoint ${backend?.model_status||backend?.status||'NOT_VERIFIED'}`;models.append(item);}
+      card.append(models);
+      if(physical?.space_status==='Sleeping'){
+        const wakeId=spaceId==='v04'?'s3-v04-4b':'s3-extended-4b';
+        const button=document.createElement('button');button.type='button';button.className='platform-button';button.textContent=`Đánh thức Space ${spaceId==='v04'?'SSRC v04':'Extended'}`;
+        button.addEventListener('click',()=>wake(wakeId));card.append(button);
       }
+      if(physical?.space_status==='Paused'){
+        const link=document.createElement('a');link.className='platform-button';link.href=`https://huggingface.co/spaces/ptlocnguyen/${spaceId==='v04'?'s3-qlora-v04-demo':'s3-qlora-v04-extended-demo'}/settings`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở Space settings (chủ sở hữu khởi động thủ công)';card.append(link);
+      }
+      list.append(card);
     }
     const deployment=byId('adminDeployment');deployment.replaceChildren();
     for(const [key,value] of Object.entries(data.deployment||{})){

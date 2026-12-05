@@ -34,7 +34,7 @@ try{
         {model_id:'q25vl7b-nb256-uniform_s1-step1208',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
       ]}})});return;
     }
-    if(path==='/backend-status'){const modelId=new URL(route.request().url()).searchParams.get('model_id')||'s3-v04-4b';await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:modelId,backend:{status:'Ready',checked_at:new Date().toISOString()}})});return;}
+    if(path==='/backend-status'){const modelId=new URL(route.request().url()).searchParams.get('model_id')||'s3-v04-4b';await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:modelId,backend:{status:'NOT_VERIFIED',reason:'model_endpoint_not_checked',space_status:'Running',checked_at:new Date().toISOString()}})});return;}
     if(path==='/quota'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(quotaMode==='unavailable'?{status:'unavailable'}:{status:'available',remaining_seconds:quotaMode==='low'?30:quotaMode==='exhausted'?0:289,base_seconds:300,checked_at:new Date().toISOString()})});return;}
     if(path==='/history'&&route.request().method()==='GET'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({conversations:[{id:'11111111-1111-4111-8111-111111111111',title:'Phiên tài khoản',messages:[]}]})});return;}
     if(path.startsWith('/history/')&&route.request().method()==='DELETE'){remoteDeleteAttempts++;throw Error('Research branch must not delete cloud history');}
@@ -95,7 +95,8 @@ try{
   assert.equal((await page.locator('#labArchivePreview').innerText()).includes('hf_should_not_survive'),false);
   await page.locator('#sampleDisclosure summary').click();
   await page.locator('[data-scenario="chart-a-feb"]').click();
-  await page.getByText(/Backend SSRC v04: Ready/).waitFor();
+  await page.getByText(/Backend SSRC v04: Chưa xác minh/).waitFor();
+  await page.getByText(/Endpoint sẽ được kiểm tra khi bạn gửi lượt thử/).waitFor();
   assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),5);
   await page.locator('#addTrialButton').click();
   assert.equal(await page.locator('#addToken').isDisabled(),true);
@@ -151,7 +152,7 @@ try{
   assert.equal(JSON.stringify(data).includes('LOCAL_MOCK_'),false);
   await page.locator('#sampleDisclosure summary').click();await page.locator('[data-scenario="compare-abcd"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('.research-image').length===4);
-  await page.getByText(/Backend M7.*: Ready/).waitFor();
+  await page.getByText(/Backend M7.*: Chưa xác minh/).waitFor();
   assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),4);
   assert.equal(await page.locator('.research-trial select[aria-label="Giới hạn token"]').inputValue(),'96');
   await page.locator('.research-image-tools button').first().click();

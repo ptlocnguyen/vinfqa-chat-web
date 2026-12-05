@@ -9,6 +9,7 @@
 .platform-header strong{white-space:nowrap}.platform-main{max-width:1180px;margin:auto;padding:clamp(20px,4vw,48px)}
 .platform-lead{color:#aac0cf;max-width:75ch}.platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0}
 .platform-card{padding:20px;border:1px solid #30485a;border-radius:16px;background:#121e29;min-width:0}
+.admin-space-status{padding:12px 0;border-top:1px solid #30485a}.admin-space-status:first-child{border-top:0}.admin-space-status h3{margin:0 0 5px;font-size:1rem}.admin-space-status p{font-size:.82rem;color:#a9bdcc}.admin-space-status ul{margin:7px 0 12px;padding-left:1.2rem;font-size:.82rem}.admin-space-status li{margin:4px 0}.admin-space-status .platform-button{display:inline-block;margin:4px 6px 4px 0;text-decoration:none}
 .platform-card h2{font-size:1.18rem;margin:0 0 10px}.platform-card p{margin:7px 0;overflow-wrap:anywhere}.platform-card small,.platform-muted{color:#a9bdcc}
 .platform-card code,.platform-card small,.platform-card h2{overflow-wrap:anywhere}.platform-pill{display:inline-block;padding:3px 9px;border:1px solid #426e5f;border-radius:30px;color:#a0e9cd;font-size:.78rem}
 .platform-button{border:1px solid #517b6c;background:#173b32;color:#c9ffe9;border-radius:10px;padding:9px 14px;cursor:pointer}
@@ -24,6 +25,7 @@
 html.theme-light .platform-flow span{background:#e1f2e9;color:#1b4434}html.theme-light .platform-section a{color:#176e50}
 html.theme-light .platform-facts dt{color:#405968}
 html.theme-light .platform-page{background:#f3f7fa;color:#172b36}html.theme-light .platform-card{background:white;border-color:#c5d5de}html.theme-light .platform-lead,html.theme-light .platform-muted{color:#405968}
+html.theme-light .admin-space-status{border-color:#c5d5de}html.theme-light .admin-space-status p{color:#405968}
 html.theme-light .platform-nav a[aria-current="page"],html.theme-light .platform-nav a:hover{background:#dcefe6;color:#123b2f}html.theme-light .platform-button{background:#dcefe6;color:#123b2f}
 html.theme-light .platform-alert{color:#664b15;background:#fff8e8}html.theme-light .platform-pill{color:#175440;border-color:#6eab92}html.theme-light .platform-card small{color:#405968}
 html.theme-light .research-chart-card{border-color:#c5d5de}html.theme-light .research-chart-row progress{background:#d9e4ea}html.theme-light .research-chart-row progress::-webkit-progress-bar{background:#d9e4ea}html.theme-light .research-chart-row progress.research-meter-new::-webkit-progress-value{background:#bf8a16}html.theme-light .research-chart-row progress.research-meter-historical::-webkit-progress-value{background:#238466}html.theme-light .research-chart-row progress.research-meter-new::-moz-progress-bar{background:#bf8a16}html.theme-light .research-chart-row progress.research-meter-historical::-moz-progress-bar{background:#238466}html.theme-light .research-results-table th,html.theme-light .research-results-table td{border-color:#c5d5de}html.theme-light .research-origin-new{color:#805600}html.theme-light .research-origin-historical{color:#176e50}

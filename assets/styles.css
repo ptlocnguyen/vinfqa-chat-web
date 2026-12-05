@@ -1166,7 +1166,8 @@ img { max-width: 100%; }
 .sidebar-collapsed .research-workspace-link{justify-content:center;width:44px;height:44px;margin:8px auto 0;padding:0}.sidebar-collapsed .research-workspace-link>span:last-child,.sidebar-collapsed .chat-search-label,.sidebar-collapsed .chat-row-actions{display:none}.sidebar-collapsed .chat-row{justify-content:center}.sidebar-collapsed .chat-row .chat-item{flex:none}
 .sidebar { padding: 18px 14px 14px; }
 .new-chat { grid-template-columns: auto minmax(0,1fr) auto; gap: 7px; padding-inline: 9px; font-size: 13px; }
-.new-chat > span:nth-child(2) { white-space: nowrap; }
+.new-chat > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-chat .kbd { flex: 0 0 auto; padding: 2px 5px; border: 1px solid var(--stroke); border-radius: 6px; font-size: 10px; line-height: 1.2; white-space: nowrap; }
 .sidebar-top { padding-bottom: 16px; }
 .main-column { grid-template-rows: 62px minmax(0,1fr) auto; }
 .topbar { grid-template-columns: auto minmax(140px,1fr) auto auto auto; gap: 10px; padding-inline: 18px; }
