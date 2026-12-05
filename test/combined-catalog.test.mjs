@@ -13,10 +13,10 @@ test('catalog keeps research inventory distinct from Gateway capability',()=>{
   const nb256=catalog.models.filter(item=>item.model_id.startsWith('q25vl7b-nb256-'));
   assert.ok(nb256.every(item=>item.protocol_id==='nb256-matched-dev-v1'));
   assert.ok(nb256.every(item=>MODEL_REGISTRY[item.model_id]?.researchOnly===true));
-  assert.ok(nb256.filter(item=>item.artifact_verification?.adapter_file_sha256_verified_locally).length===6);
-  assert.ok(nb256.filter(item=>item.status==='RESEARCH_ONLY'&&!item.artifact_verification?.adapter_file_sha256_verified_locally).length===5);
+  assert.ok(nb256.filter(item=>item.artifact_verification?.adapter_file_sha256_verified_locally).length===10);
+  assert.ok(nb256.filter(item=>item.status==='RESEARCH_ONLY'&&!item.artifact_verification?.adapter_file_sha256_verified_locally).length===1);
   assert.ok(nb256.filter(item=>item.status==='ARTIFACT_VERIFIED').every(item=>
-    item.artifact_repo==='ptlocnguyen/vinfqa-nb256-private-artifacts'&&item.artifact_revision==='03ba9b1185717bbe80aabc620060ba09cc2d8080'));
+    item.artifact_repo==='ptlocnguyen/vinfqa-nb256-private-artifacts'&&item.artifact_revision==='92f045df709605167517f8937ac8aac7f3b3e4bb'));
   assert.ok(nb256.filter(item=>item.status==='RESEARCH_ONLY').every(item=>
     item.artifact_repo===null&&item.artifact_revision===null));
   const protocol=catalog.protocols.find(item=>item.id==='nb256-matched-dev-v1');

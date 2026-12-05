@@ -9,15 +9,15 @@ test('frontend and backend research registries are byte-equivalent in parsed con
   assert.deepEqual(frontend,backend);
 });
 
-test('six NB256 artifacts are Hub-verified at one immutable private revision; unavailable arms stay locked',()=>{
+test('ten NB256 adapters are Hub-verified at one immutable private revision; Frozen remains gated',()=>{
   const nb=frontend.models.filter(row=>row.model_id.startsWith('q25vl7b-nb256-'));
   const uploaded=nb.filter(row=>row.artifact_verification?.hub_readback_sha256_verified===true);
   assert.equal(nb.length,11);
-  assert.equal(uploaded.length,6);
+  assert.equal(uploaded.length,10);
   assert.equal(new Set(uploaded.map(row=>row.artifact_revision)).size,1);
   assert.equal(new Set(uploaded.map(row=>row.artifact_repo)).size,1);
   assert.ok(uploaded.every(row=>row.status==='ARTIFACT_VERIFIED'&&row.artifact_manifest_sha256));
   const unavailable=nb.filter(row=>!uploaded.includes(row));
-  assert.equal(unavailable.length,5);
+  assert.equal(unavailable.length,1);
   assert.ok(unavailable.every(row=>row.status==='RESEARCH_ONLY'&&row.artifact_revision===null));
 });
