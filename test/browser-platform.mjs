@@ -31,7 +31,7 @@ try{
       {model_id:'s3-extended-4b',enabled:true,max_new_tokens:[64,128]},
       {model_id:'m7-7b-nb136',enabled:false,max_new_tokens:[96]},
     ],max_new_tokens:[32,64,128]}})});
-    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},deployment:{worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
+    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'Ready'},'s3-extended-4b':{status:'Sleeping'},'m7-7b-nb136':{status:'Sleeping'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},inference_drain:{status:'DRAINED',active_leases:0,lease_expires_at:null},deployment:{maintenance:{extended:false,m7:false,combined:false,nb256:true},worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
     if(path==='/admin/backend/wake'){
       wakeCalls++;assert.equal(route.request().method(),'POST');
       const modelId=route.request().postDataJSON().model_id;
@@ -60,6 +60,9 @@ try{
   assert.match(await page.locator('#adminGateway').innerText(),/Gateway: ready/);
   assert.match(await page.locator('#adminQuota').innerText(),/200 \/ 300 giây/);
   assert.match(await page.locator('#adminDeployment').innerText(),/aaaaaaaa/);
+  assert.match(await page.locator('#adminDrain').innerText(),/DRAINED · 0 active leases/);
+  assert.match(await page.locator('#adminDeployment').innerText(),/maintenance nb256\s+ON/);
+  assert.doesNotMatch(await page.locator('#adminDeployment').innerText(),/\[object Object\]/);
   assert.match(await page.locator('#adminRegistry').innerText(),/SSRC v04/);
   assert.match(await page.locator('#adminEvents').innerText(),/UPSTREAM_FAILURE/);
   const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/admin/backend/wake'));

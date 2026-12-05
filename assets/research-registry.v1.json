@@ -1,5 +1,5 @@
 {
-  "registry_version": "research-2026-12-05-v3",
+  "registry_version": "research-2026-12-06-v4",
   "purpose": "research inventory only; never grants inference permission",
   "protocols": [
     {
@@ -93,11 +93,12 @@
       "compute_dtype": "float16",
       "attention": "sdpa",
       "id": "nb190-q2-nb136-eval-v1",
+      "image_cardinality": "NOT_VERIFIED",
       "source_evidence": "NB167 Q2 trainer config and NB190 Q2 checkpoint/protocol receipts",
       "processor_use_fast": true,
-      "input_overflow": "NOT_VERIFIED",
+      "input_overflow": "reject",
       "image_order": "preserve_input_order",
-      "note": "NB190 evaluation scope is EXPOSED_MULTI_DEV882_EXPLORATORY_NOT_BLIND; runtime, image cardinality and input-overflow behavior remain unverified."
+      "note": "NB190 worker source rejects inputs over 3072 tokens. The evaluation scope is EXPOSED_MULTI_DEV882_EXPLORATORY_NOT_BLIND; runtime and supported image cardinality remain unverified."
     }
   ],
   "models": [
@@ -687,8 +688,8 @@
       "adapter_config_sha256": "92c58da93a50ae9746a9feed9826e3fa1a73670f9e78adc0f213434b4504c3c2",
       "adapter_bytes": 80797976,
       "artifact_repo": "ptlocnguyen/vinfqa-m7-7b-private-artifacts",
-      "artifact_revision": "fc14473cbead995e728a90ff7f00a1f6ccc27475",
-      "artifact_manifest_sha256": "a1e6b7cde8506df39b460e0a695ccea9160782463d1cabf4a11d8e87fbda50c8",
+      "artifact_revision": "74dc0dc06abb5d7379a2ea289c88db20c7a4442f",
+      "artifact_manifest_sha256": "f5d11b6a9df9ad44e925e99af3104c42ad3632de9deaad34fa48aecf76867084",
       "artifact_verification": {
         "adapter_file_sha256_verified_locally": true,
         "adapter_config_sha256_verified_locally": true,
@@ -696,10 +697,11 @@
         "receipt_hashes_available": true,
         "verification_source": "NB239 archive and NB242 evaluation provenance; adapter/config/archive hashes matched; private Hub readback at pinned revision passed",
         "hub_readback_sha256_verified": true,
-        "hub_readback_revision": "fc14473cbead995e728a90ff7f00a1f6ccc27475"
+        "hub_readback_revision": "74dc0dc06abb5d7379a2ea289c88db20c7a4442f"
       },
       "status": "ARTIFACT_VERIFIED",
-      "evidence": "NB242 step-1208 evaluation evidence and private Hub readback verified. Runtime and supported image cardinality remain unverified."
+      "evidence": "NB242 step-1208 archive, adapter/config hashes and original prompt verified; protocol metadata corrected and read back at the pinned private Hub revision. Evaluation is exposed exploratory, not blind; runtime and image cardinality remain unverified.",
+      "protocol_sha256": "93796548d181221dffbd332f4a945a127f1bc5382bebe02901a657d490cab92a"
     },
     {
       "model_id": "q25vl7b-q2-nb136-seed1-step1208",

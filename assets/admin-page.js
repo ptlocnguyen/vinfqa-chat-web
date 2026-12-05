@@ -54,6 +54,14 @@ async function refresh(){
       ? `ZeroGPU: ${quota.remaining_seconds} / ${quota.total_seconds ?? '—'} giây` : `ZeroGPU: ${quota.status||'chưa xác minh'}`;
     byId('adminQuotaChecked').textContent=`Quota kiểm tra: ${quota.checked_at||'NOT_VERIFIED'}`;
     byId('adminChecked').textContent=data.checked_at||'—';
+    const drain=data.inference_drain||{};
+    const active=drain.active_leases;
+    const drainTime=typeof drain.lease_expires_at==='string'?' · lease đến '+drain.lease_expires_at:'';
+    byId('adminDrain').textContent=drain.status==='DRAINED'&&active===0
+      ? 'Inference drain: DRAINED · 0 active leases'
+      : drain.status==='DRAINING'&&Number.isInteger(active)&&active>0
+        ? 'Inference drain: DRAINING · '+active+' active lease(s)'+drainTime
+        : 'Inference drain: NOT_VERIFIED';
     const list=byId('adminBackends');list.replaceChildren();
     for(const [id,backend] of Object.entries(data.backends||{})){
       if(!MODEL_REGISTRY[id])continue;
@@ -66,6 +74,14 @@ async function refresh(){
     }
     const deployment=byId('adminDeployment');deployment.replaceChildren();
     for(const [key,value] of Object.entries(data.deployment||{})){
+      if(key==='maintenance'&&value&&typeof value==='object'&&!Array.isArray(value)){
+        for(const [model,enabled] of Object.entries(value)){
+          const term=document.createElement('dt');term.textContent='maintenance '+model;
+          const detail=document.createElement('dd');detail.textContent=enabled===true?'ON':enabled===false?'OFF':'NOT_VERIFIED';
+          deployment.append(term,detail);
+        }
+        continue;
+      }
       const term=document.createElement('dt');term.textContent=key.replaceAll('_',' ');
       const detail=document.createElement('dd');detail.textContent=value===null?'NOT_VERIFIED':typeof value==='boolean'?(value?'Bật':'Tắt'):String(value);
       deployment.append(term,detail);

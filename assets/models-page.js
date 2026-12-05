@@ -46,7 +46,7 @@ if(!api){status.textContent='Chưa cấu hình Gateway.';}else{
     const catalogResponse=await fetch('./assets/research-registry.v1.json',{cache:'no-store'});
     if(!catalogResponse.ok)throw Error('CATALOG_UNAVAILABLE');
     const catalog=await catalogResponse.json();
-    if(catalog.registry_version!=='research-2026-12-05-v3'||!Array.isArray(catalog.models))throw Error('CATALOG_VERSION_MISMATCH');
+    if(catalog.registry_version!=='research-2026-12-06-v4'||!Array.isArray(catalog.models))throw Error('CATALOG_VERSION_MISMATCH');
     render(data,catalog);
   }catch{status.textContent='Chưa xác minh được capabilities từ Gateway. Không hiển thị trạng thái giả.';}
 }
