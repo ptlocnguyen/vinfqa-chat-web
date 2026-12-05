@@ -1,6 +1,6 @@
 import {getSession} from './supabase-auth.js';
 import {MODEL_REGISTRY} from './model-registry.mjs';
-import {backendStatusLabel,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs';
+import {backendStatusLabel,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-1';
 
 const byId=id=>document.getElementById(id);
 const status=byId('adminStatus');
