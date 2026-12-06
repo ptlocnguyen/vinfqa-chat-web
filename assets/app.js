@@ -20,7 +20,7 @@ const BACKEND_STATUS_TIMEOUT_MS = 15_000;
 const HEALTH_RETRY_DELAYS_MS = [3_000,10_000,30_000];
 const MAX_SESSIONS = 10;
 const state = {
-  sessions: [], active: null, busy: false, chatSearch:'', turnstileToken: '', widgetId: null, verificationRequested: false, verificationPinned:false,
+  sessions: [], active: null, busy: false, chatSearch:'', turnstileToken: '', widgetId: null, pendingSend:null,
   configured: /^https:\/\//.test(cfg.API_BASE_URL || '') && Boolean(cfg.TURNSTILE_SITE_KEY), serviceReady: false,
   healthAttempt: 0, healthTimer: null, turnstileStartedAt: 0, turnstileTimer: null,
   turnstileEpoch:0,turnstileTheme:'',turnstileNeedsReset:false,turnstileErrorCode:'',
@@ -36,7 +36,7 @@ const refs = {
   messages: $('#messages'), question: $('#questionInput'), imageInput: $('#imageInput'),
   imageChip: $('#imageChip'), error: $('#errorNotice'), send: $('#sendButton'),
   turnstile: $('#turnstileBox'), turnstileStatus:$('#turnstileStatus'), proof: $('#proofRow'), status: $('#serviceStatus'), refreshCaptcha: $('#refreshCaptcha'),
-  verifyTrigger: $('#openVerification'), verifyTriggerLabel: $('#verificationTriggerLabel'), verificationShield: $('#verificationShield'),
+  verificationShield: $('#verificationShield'),
   sidebarBackdrop: $('#sidebarBackdrop'), openSidebar: $('#openSidebar'), closeSidebar: $('#closeSidebar'),
   accountLink: $('#accountLink'), accountLabel: $('#accountLabel'), sidebarLogin: $('#sidebarLogin'), sidebarRegister: $('#sidebarRegister'),
   saveImageOption: $('#saveImageOption'), saveImage: $('#saveImage'),
@@ -104,12 +104,12 @@ function setupProgressiveDisclosure(){
   const composerBottom=document.querySelector('.composer-bottom');
   composerBottom.querySelector('.left-tools').append(model.details);
   composerBottom.querySelector('.left-tools').append(refs.tokenSelector);
-  composerBottom.insertBefore(sidebarVerify,composerBottom.querySelector('#openVerification'));
+  composerBottom.insertBefore(sidebarVerify,refs.send);
   sidebarVerify.classList.add('inline-verification');
   const placeVerification=()=>{
     if(!sidebarVerify.classList.contains('is-open'))return;
-    const anchor=refs.verifyTrigger.getBoundingClientRect();
-    if(!refs.verifyTrigger.isConnected||anchor.width===0||anchor.bottom<0||anchor.top>innerHeight){sidebarVerify.classList.remove('is-open');return;}
+    const anchor=refs.send.getBoundingClientRect();
+    if(!refs.send.isConnected||anchor.width===0||anchor.bottom<0||anchor.top>innerHeight){sidebarVerify.classList.remove('is-open');state.pendingSend=null;return;}
     const rect=sidebarVerify.getBoundingClientRect();
     const width=Math.min(rect.width,innerWidth-24);
     const height=rect.height;
@@ -118,24 +118,16 @@ function setupProgressiveDisclosure(){
     sidebarVerify.style.left=`${left}px`;
     sidebarVerify.style.top=`${above?anchor.top-height-8:Math.min(innerHeight-height-12,anchor.bottom+8)}px`;
   };
-  refs.verifyTrigger.addEventListener('click',()=>requestAnimationFrame(placeVerification));
   addEventListener('resize',placeVerification);
   addEventListener('scroll',placeVerification,true);
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(placeVerification).observe(sidebarVerify);
-  document.addEventListener('pointerdown',event=>{if(!sidebarVerify.contains(event.target)&&!refs.verifyTrigger.contains(event.target)){sidebarVerify.classList.remove('is-open');state.verificationPinned=false;}});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&sidebarVerify.classList.contains('is-open')){sidebarVerify.classList.remove('is-open');refs.verifyTrigger.focus();}});
-  refs.verifyTrigger.addEventListener('mouseenter',()=>{if(refs.proof.dataset.state==='verified'){sidebarVerify.classList.add('is-open');requestAnimationFrame(placeVerification);}});
-  refs.verifyTrigger.addEventListener('focus',()=>{if(refs.proof.dataset.state==='verified'){sidebarVerify.classList.add('is-open');requestAnimationFrame(placeVerification);}});
-  refs.verifyTrigger.addEventListener('mouseleave',()=>{if(refs.proof.dataset.state==='verified'&&!state.verificationPinned&&!sidebarVerify.matches(':hover'))sidebarVerify.classList.remove('is-open');});
-  refs.verifyTrigger.addEventListener('blur',()=>{if(refs.proof.dataset.state==='verified'&&!state.verificationPinned&&!sidebarVerify.matches(':hover'))sidebarVerify.classList.remove('is-open');});
-  sidebarVerify.addEventListener('mouseleave',()=>{if(refs.proof.dataset.state==='verified'&&!state.verificationPinned)sidebarVerify.classList.remove('is-open');});
+  document.addEventListener('pointerdown',event=>{if(sidebarVerify.classList.contains('is-open')&&!sidebarVerify.contains(event.target)&&!refs.send.contains(event.target)){sidebarVerify.classList.remove('is-open');state.pendingSend=null;updateSendState();}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&sidebarVerify.classList.contains('is-open')){sidebarVerify.classList.remove('is-open');state.pendingSend=null;updateSendState();refs.send.focus();}});
   const attachmentMenu=makeMenu('attachment-menu','+',document.querySelector('.left-tools'),model.details);
   setIcon(attachmentMenu.summary,'plus');
   attachmentMenu.summary.setAttribute('aria-label','Đính kèm ảnh hoặc chọn ảnh mẫu');
   attachmentMenu.summary.title='Đính kèm ảnh hoặc chọn ảnh mẫu';
   attachmentMenu.panel.append(refs.attachButton,refs.sampleButton,refs.inputHint,refs.saveImageOption);
-  refs.verifyTrigger.hidden=false;
-  refs.verifyTrigger.querySelector('[aria-hidden]')?.replaceWith(icon('shield-alert'));
   setIcon(refs.send,'arrow-up');
   setIcon($('#openSidebar'),'panel-left');setIcon(refs.closeSidebar,'x');
   setIcon($('#gpuQuotaRefresh'),'refresh-cw');
@@ -697,11 +689,13 @@ function syncImageChip() {
   });
 }
 function updateSendState() {
+  if(state.pendingSend&&!pendingSendMatches(state.pendingSend))state.pendingSend=null;
   const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = session.deletePending || session.modelUnverified || (sessionLocked(session) && !images.length);
   const tokenLimitSupported = Boolean(model?.enabled&&model.max_new_tokens.includes(selectedMaxNewTokens()));
   const imageCountReady=Boolean(model&&validateImageCount(model,images.length));
-  refs.send.disabled = state.busy || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !imageCountReady || !refs.question.value.trim() || !state.turnstileToken;
-  refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : 'Gửi câu hỏi';
+  refs.send.disabled = state.busy || Boolean(state.pendingSend) || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !imageCountReady || !refs.question.value.trim();
+  refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : state.pendingSend ? 'Đang xác minh để gửi' : state.turnstileToken ? 'Gửi câu hỏi' : 'Xác minh rồi gửi câu hỏi';
+  refs.send.setAttribute('aria-label',refs.send.title);
   refs.question.disabled = state.busy || unavailable;
   refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.image_max>1?`Chọn ${model.image_min}–${model.image_max} ảnh rồi đặt câu hỏi…`:'Chọn một ảnh rồi đặt câu hỏi…'));
   refs.imageInput.disabled = state.busy || (sessionLocked(session)&&!session.imageRestoreExpected);
@@ -763,6 +757,7 @@ function moveImage(id,to){const session=current();if(sessionLocked(session))retu
 function removeSelectedImage(id){const session=current();if(sessionLocked(session))return;state.imageOperation++;const images=imagesOf(session);const removed=images.find(item=>item.id===id);if(removed?.url)URL.revokeObjectURL(removed.url);session.images=disambiguateNames(removeItem(images,id));syncImageChip();updateSendState();}
 function resetChallenge() {
   state.turnstileToken = '';
+  state.pendingSend=null;
   state.turnstileNeedsReset=true;
   setProofState('idle');
   updateSendState();
@@ -778,21 +773,40 @@ function turnstileStatusText(value){
   return 'Chưa xác minh được.';
 }
 function setProofState(value) {
+  if(['error','expired','timeout','unavailable'].includes(value))state.pendingSend=null;
   refs.proof.dataset.state = value;
   const verificationPanel=document.querySelector('.inline-verification');
   if(verificationPanel)verificationPanel.dataset.state=value;
-  state.verificationPinned=false;
-  refs.verifyTrigger.hidden = !state.configured;
-  refs.verifyTriggerLabel.textContent = value === 'verified' ? 'Đã xác minh' : ['error','expired','timeout','unavailable'].includes(value) ? 'Thử lại' : 'Xác minh';
   refs.turnstileStatus.textContent=turnstileStatusText(value);
   refs.turnstileStatus.hidden=value==='verified';
   refs.refreshCaptcha.hidden=!['error','expired','timeout','unavailable'].includes(value);
   setIcon(refs.verificationShield,value === 'verified' ? 'shield-check' : 'shield-alert');
-  const shieldIcon=refs.verifyTrigger.querySelector('svg');if(shieldIcon)shieldIcon.replaceWith(icon(value==='verified'?'shield-check':'shield-alert'));
-  refs.verifyTrigger.dataset.state = value;
-  if(value==='verified')refs.verifyTrigger.setAttribute('aria-label','Đã xác minh Turnstile');
-  else refs.verifyTrigger.setAttribute('aria-label','Mở xác minh Turnstile');
   if(value==='verified')verificationPanel?.classList.remove('is-open');
+}
+function pendingSendMatches(pending){
+  return pending?.sessionId===state.active && pending.modelId===currentModel()?.model_id &&
+    pending.question===refs.question.value.trim() && pending.maxNewTokens===selectedMaxNewTokens() &&
+    pending.imageIds.join(',')===imagesOf(current()).map(item=>item.id).join(',');
+}
+function openVerification(){
+  const panel=document.querySelector('.inline-verification');
+  if(!panel)return;
+  panel.classList.add('is-open');
+  refs.proof.focus({preventScroll:true});
+  if(['error','expired','timeout','unavailable'].includes(refs.proof.dataset.state))retryTurnstile();
+  else{
+    state.turnstileStartedAt=Date.now();
+    if(refs.proof.dataset.state==='idle')setProofState('loading');
+    requestAnimationFrame(renderTurnstileWidget);
+  }
+}
+function submitOrVerify(){
+  if(state.pendingSend||refs.send.disabled)return;
+  if(state.turnstileToken){void send();return;}
+  const session=current();const model=currentModel();
+  state.pendingSend={sessionId:state.active,modelId:model.model_id,question:refs.question.value.trim(),
+    maxNewTokens:selectedMaxNewTokens(),imageIds:imagesOf(session).map(item=>item.id)};
+  updateSendState();openVerification();
 }
 function retryLabel(value) {
   const seconds = Number(value);
@@ -811,9 +825,11 @@ async function send() {
   if (!model.enabled||!model.max_new_tokens.includes(maxNewTokens)) {
     showError('Mức token đã chọn chưa được backend hỗ trợ.'); return;
   }
+  state.busy=true;updateSendState();
   let sessionExpired = false;
   if (state.authSession) {
-    state.authSession = await getSession();
+    try{state.authSession = await getSession();}
+    catch{state.busy=false;updateSendState();showError('Chưa kiểm tra được phiên đăng nhập. Vui lòng thử gửi lại thủ công.');return;}
     updateAccountUI();
     sessionExpired = !state.authSession;
   }
@@ -822,7 +838,6 @@ async function send() {
   const saveImageRequested = Boolean(!isCombined&&state.authSession && session.imageSavePreference && !session.imageStored &&
     (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3Write));
   showError(sessionExpired ? 'Phiên đăng nhập đã hết hạn. Lượt này sẽ không được đồng bộ vào tài khoản.' : '');
-  state.busy = true; updateSendState();
   if (!session.messages.length) session.title = question.length > 37 ? question.slice(0,37) + '…' : question;
   const userMessage = {id:crypto.randomUUID(),role:'user',text:question,createdAt:new Date().toISOString(),modelId:model.model_id};
   session.messages.push(userMessage);
@@ -1014,7 +1029,7 @@ async function checkBackendFromMenu(){
 }
 $('#backendWake').onclick=async()=>{
   if(backendWakeBusy||state.busy)return;
-  if(!state.turnstileToken){showError('Xác minh Turnstile để đánh thức backend. Sau đó cần xác minh mới trước khi gửi câu hỏi.');refs.verifyTrigger.click();return;}
+  if(!state.turnstileToken){showError('Xác minh Turnstile để đánh thức backend. Sau đó cần xác minh mới trước khi gửi câu hỏi.');openVerification();return;}
   const modelId=currentModel()?.model_id;
   if(!modelId)return;
   backendWakeBusy=true;$('#backendWake').disabled=true;
@@ -1098,13 +1113,13 @@ function renderTurnstileWidget() {
   if(state.widgetId!==null){
     if(state.turnstileNeedsReset){
       try{window.turnstile.reset(state.widgetId);state.turnstileNeedsReset=false;setProofState('loading');}
-      catch{removeTurnstileWidget();setProofState('error');}
+      catch{removeTurnstileWidget();setProofState('error');updateSendState();}
     }
     return;
   }
   if (!window.turnstile) {
     if (Date.now()-state.turnstileStartedAt >= TURNSTILE_LOAD_TIMEOUT_MS) {
-      setProofState('unavailable');
+      setProofState('unavailable');updateSendState();
       return;
     }
     state.turnstileTimer = setTimeout(renderTurnstileWidget,350); return;
@@ -1118,9 +1133,10 @@ function renderTurnstileWidget() {
     state.widgetId = window.turnstile.render(refs.turnstile, turnstileWidgetOptions({
       sitekey:cfg.TURNSTILE_SITE_KEY,theme,isCurrent:()=>epoch===state.turnstileEpoch,
       onVerified:token=>{
+        const sendPending=pendingSendMatches(state.pendingSend);
+        state.pendingSend=null;
         state.turnstileToken = token; setProofState('verified'); updateSendState();
-        if (state.verificationRequested) (refs.send.disabled ? refs.question : refs.send).focus();
-        state.verificationRequested = false;
+        if(sendPending&&!refs.send.disabled)void send();
       },
       onExpired:()=>{state.turnstileToken='';state.turnstileNeedsReset=true;setProofState('expired');updateSendState();},
       onTimeout:()=>{state.turnstileToken='';state.turnstileNeedsReset=true;setProofState('timeout');updateSendState();},
@@ -1132,7 +1148,7 @@ function renderTurnstileWidget() {
     }));
     state.turnstileTheme=theme;
     refs.turnstileStatus.textContent=turnstileStatusText('loading');
-  } catch {state.turnstileErrorCode='';setProofState('error');}
+  } catch {state.turnstileErrorCode='';setProofState('error');updateSendState();}
 }
 function removeTurnstileWidget(){
   clearTimeout(state.turnstileTimer);
@@ -1164,9 +1180,9 @@ refs.question.addEventListener('keydown',(event)=>{
       resizeInput();updateSendState();return;
     }
   }
-  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();resetRecall();void send();}
+  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();resetRecall();submitOrVerify();}
 });
-refs.send.addEventListener('click',()=>void send());
+refs.send.addEventListener('click',submitOrVerify);
 for (const input of refs.tokenInputs) input.addEventListener('change',()=>{
   const token=Number(input.value);const previous=current()?.maxNewTokens||(current()?.modelId===UI_MODEL_IDS.EXTENDED?64:32);
   const target=backendForUiChoice('qwen4b',token,state.models);
@@ -1267,20 +1283,6 @@ function closeSidebar(restoreFocus = false){refs.sidebar.classList.remove('open'
 refs.openSidebar.onclick=()=>{hideChatTooltip();if(matchMedia('(min-width: 1025px)').matches){document.querySelector('.app-shell').classList.toggle('sidebar-collapsed');applySidebarWidth();return;}refs.sidebar.classList.add('open');refs.sidebarBackdrop.hidden=false;refs.closeSidebar.focus();};
 refs.closeSidebar.onclick=()=>closeSidebar(true);
 refs.sidebarBackdrop.onclick=()=>closeSidebar(true);
-refs.verifyTrigger.onclick=()=>{
-  state.verificationRequested = refs.proof.dataset.state!=='verified';
-  const panel=document.querySelector('.inline-verification');
-  if(panel){if(refs.proof.dataset.state==='verified'){state.verificationPinned=true;panel.classList.add('is-open');}else panel.classList.toggle('is-open');}
-  if(!panel?.classList.contains('is-open'))state.verificationRequested=false;
-  if(panel?.classList.contains('is-open')){
-    refs.proof.focus({preventScroll:true});
-    if(!['error','expired','timeout','unavailable'].includes(refs.proof.dataset.state)){
-      state.turnstileStartedAt=Date.now();
-      if(refs.proof.dataset.state==='idle')setProofState('loading');
-      requestAnimationFrame(renderTurnstileWidget);
-    }
-  }
-};
 $('#themeToggle').onclick=()=>{root.classList.toggle('theme-light');const light=root.classList.contains('theme-light');setIcon($('#themeToggle'),light?'moon':'sun');$('#themeToggle').title=light?'Chuyển sang giao diện tối':'Chuyển sang giao diện sáng';$('#themeToggle').setAttribute('aria-label',$('#themeToggle').title);try{localStorage.setItem('vinfqa.theme',light?'light':'dark');}catch{}if(!state.turnstileToken&&document.querySelector('.inline-verification')?.classList.contains('is-open'))requestAnimationFrame(renderTurnstileWidget);};
 $('#aboutToggle').onclick=()=>$('#aboutDialog').showModal();
 $('#closeAbout').onclick=()=>$('#aboutDialog').close();

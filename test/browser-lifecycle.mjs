@@ -55,7 +55,7 @@ try{
   await chat.locator('.attachment-menu > summary').click();await chat.locator('#loadSampleImages').click();
   await chat.locator('.selected-image-card').first().waitFor();await chat.locator('#questionInput').fill('Giá trị tháng 2 là bao nhiêu?');
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
-  await chat.locator('#openVerification').click();await chat.waitForFunction(()=>window.__mockWidget);
+  await chat.locator('#backendWake').click();await chat.waitForFunction(()=>window.__mockWidget);
   await chat.evaluate(()=>window.__mockWidget.callback('mock-verified-token'));
   await chat.locator('#backendWake').click();
   await chat.waitForFunction(()=>document.querySelector('#backendWarningText')?.textContent.includes('Đã gửi yêu cầu đánh thức'));

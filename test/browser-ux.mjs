@@ -58,7 +58,9 @@ try{
   assert.equal(await page.locator('#saveImage').isChecked(),false);
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'idle');
   assert.equal(await page.evaluate(()=>window.__qaWidgetCounts.render),0);
-  await page.locator('#openVerification').click();
+  await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
+  await page.locator('.selected-image-card').first().waitFor();await page.locator('#questionInput').fill('Chỉ kiểm tra giao diện xác minh');
+  await page.locator('#sendButton').click();
   await page.waitForFunction(()=>window.__qaTurnstile).catch(error=>{throw Error(`${error.message}; page errors: ${pageErrors.join(' | ')}`);});
   assert.equal(await page.evaluate(()=>window.__qaWidgetCounts.render),1);
   assert.equal(await page.locator('#turnstileStatus').isVisible(),true);
@@ -84,12 +86,14 @@ try{
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'expired');
   await page.locator('#refreshCaptcha').click();
   await page.evaluate(()=>{window.__qaOldTurnstile=window.__qaTurnstile;});
-  await page.locator('#themeToggle').click();await page.locator('#openVerification').click();await page.waitForFunction(()=>window.__qaWidgetCounts.render===2);
+  await page.locator('#themeToggle').click();await page.locator('#sendButton').click();await page.waitForFunction(()=>window.__qaWidgetCounts.render===2);
   await page.evaluate(()=>window.__qaOldTurnstile['error-callback']('110200'));
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'loading');
-  await page.locator('#themeToggle').click();await page.locator('#openVerification').click();await page.waitForFunction(()=>window.__qaWidgetCounts.render===3);
+  await page.locator('#themeToggle').click();await page.locator('#sendButton').click();await page.waitForFunction(()=>window.__qaWidgetCounts.render===3);
+  await page.locator('#questionInput').fill('Đã đổi câu hỏi khi đang xác minh');
   await page.evaluate(()=>window.__qaTurnstile.callback('LOCAL_MOCK_ONLY'));
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'verified');
+  assert.equal(requests.length,0,'Changing a pending question must not send it automatically');
   if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+'/turnstile-verified-desktop-local-mock.png'});
   await page.setViewportSize({width:390,height:844});
   await waitMobileSidebar();
@@ -99,10 +103,18 @@ try{
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'verified');
   assert.equal(await page.evaluate(()=>window.__qaWidgetCounts.remove),2);
   await page.locator('#themeToggle').click();
-  const verifyMock=async()=>{
-    await page.locator('#openVerification').click();
+  await page.locator('#questionInput').fill('');await page.locator('.selected-image-card .remove-image').first().click();
+  const verifyMock=async(method='click')=>{
+    const response=page.waitForResponse(item=>/\/infer(?:-multi|-combined)?$/.test(new URL(item.url()).pathname)&&item.request().method()==='POST');
+    if(method==='enter'){
+      await page.locator('#questionInput').press('Enter');
+      await page.locator('#questionInput').press('Enter');
+      assert.equal(await page.locator('#sendButton').isDisabled(),true,'A pending verification cannot queue another send');
+    }
+    else await page.locator('#sendButton').click();
     await page.waitForFunction(()=>window.__qaTurnstile);
     await page.evaluate(()=>window.__qaTurnstile.callback('LOCAL_MOCK_ONLY'));
+    await response;
   };
   const waitAccountPopover=()=>page.waitForFunction(()=>{const panel=document.querySelector('.account-menu .disclosure-panel');return panel?.matches(':popover-open')&&getComputedStyle(panel).visibility==='visible';});
   assert.match(await page.locator('#composerFootnote').innerText(),/không lưu vào tài khoản/);
@@ -171,22 +183,19 @@ try{
   await page.locator('label.token-option:has(input[value="64"])').click();
   assert.equal(await page.locator('#questionInput').inputValue(),'Bản nháp giữ lại');
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();await page.locator('.selected-image-card').first().waitFor();
-  await verifyMock();
-  await page.locator('#sendButton').click();await page.locator('.message.assistant .msg-body').last().waitFor();
+  await verifyMock('enter');await page.locator('.message.assistant .msg-body').last().waitFor();
   assert.deepEqual(requests.at(-1),{path:'/infer',modelId:'s3-extended-4b',token:64});
   await page.locator('label.token-option:has(input[value="128"])').click();
   await page.locator('#questionInput').fill('Câu hỏi 128');await verifyMock();
-  await page.locator('#sendButton').click();
   assert.deepEqual(requests.at(-1),{path:'/infer',modelId:'s3-extended-4b',token:128});
   await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(3).click();
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();await page.locator('.selected-image-card').nth(3).waitFor();
-  await page.locator('#questionInput').fill('Tổng tháng 2 của bốn khu vực');await verifyMock();await page.locator('#sendButton').click();
+  await page.locator('#questionInput').fill('Tổng tháng 2 của bốn khu vực');await verifyMock();
   assert.deepEqual(requests.at(-1),{path:'/infer-combined',modelId:'q25vl7b-combined-uniform-e3-step9876',token:96});
   await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(2).click();
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
   await page.locator('.selected-image-card').nth(3).waitFor();assert.equal(await page.locator('.selected-image-card').count(),4);
   await page.locator('#questionInput').fill('Câu hỏi bốn ảnh');await verifyMock();
-  await page.locator('#sendButton').click();
   assert.deepEqual(requests.at(-1),{path:'/infer-multi',modelId:'m7-7b-nb136',token:96});
   await page.locator('#openSidebar').click();
   const collapsedGap=await page.evaluate(()=>document.querySelector('.chat-item').getBoundingClientRect().top-document.querySelector('#newChat').getBoundingClientRect().bottom);
@@ -205,7 +214,6 @@ try{
   for(let i=0;i<16;i++){
     await page.locator('#questionInput').fill(i===15?'QA_LONG câu hỏi dài '+('nội dung '.repeat(70)):`QA message ${i}`);
     await verifyMock();
-    await page.locator('#sendButton').click();
     await page.waitForFunction(expected=>document.querySelectorAll('.message').length===expected,2+2*(i+1));
   }
   assert.equal(await page.locator('.message').count(),34);
@@ -216,7 +224,7 @@ try{
   await page.waitForTimeout(300);
   if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+'/after-34-messages-local-mock.png'});
   await page.locator('#questionInput').fill('QA_429');await verifyMock();
-  await page.locator('#sendButton').click();await page.locator('.message').last().getByText('Lỗi mock HTTP 429',{exact:false}).waitFor();
+  await page.locator('.message').last().getByText('Lỗi mock HTTP 429',{exact:false}).waitFor();
   assert.equal(await page.locator('#errorNotice').isVisible(),false);
   assert.equal(requests.filter(item=>item.path==='/infer-multi').length,18);
   await page.setViewportSize({width:320,height:700});
