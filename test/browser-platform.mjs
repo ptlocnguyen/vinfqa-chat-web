@@ -45,6 +45,12 @@ try{
   assert.equal(await page.locator('#modelCards article').count(),24);
   assert.equal(await page.locator('#modelCards').getByText('RESEARCH_ONLY · không mở suy luận').count(),5);
   assert.equal(await page.locator('#modelCards').getByText('M7 QLoRA 7B').count(),1);
+  for(const name of ['Combined Uniform E3','Combined Balanced E3','Uniform · S1']){
+    const card=page.locator('#modelCards article').filter({has:page.getByRole('heading',{name,exact:true})});
+    assert.match(await card.locator('small').innerText(),/1–4 ảnh; giữ nguyên thứ tự ảnh/);
+  }
+  const v04Card=page.locator('#modelCards article').filter({has:page.getByRole('heading',{name:'SSRC v04',exact:true})});
+  assert.match(await v04Card.locator('small').innerText(),/Một ảnh cố định/);
   assert.equal(await page.locator('.platform-sources a').count(),4);
   healthStatus='paused';await page.reload();
   await page.getByText('Gateway đang tạm dừng').waitFor();

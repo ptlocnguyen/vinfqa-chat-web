@@ -58,7 +58,10 @@ function render(payload,catalog){
     addText(card,'p',`Backbone: ${known.backbone}`);
     addText(card,'p',`Ảnh: ${model.image_min}–${model.image_max} · Giới hạn: ${model.max_new_tokens.join(' / ') || '—'} tokens`);
     addText(card,'p',`Model ID: ${model.model_id}`,'platform-muted');
-    addText(card,'small',model.model_id==='m7-7b-nb136'?'Multi-image; giữ nguyên thứ tự 2–4 ảnh.':'Single-image; mỗi phiên dùng một ảnh.');
+    const imageHint=model.image_max>1
+      ?`Hỗ trợ ${model.image_min}–${model.image_max} ảnh; giữ nguyên thứ tự ảnh trong phiên.`
+      :'Một ảnh cố định cho mỗi phiên.';
+    addText(card,'small',imageHint);
     cards.append(card);
   }
   for(const item of catalog.models){
