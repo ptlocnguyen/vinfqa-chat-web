@@ -63,9 +63,11 @@ try{
   assert.equal(await chat.locator('#imageChip img').count(),1);
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
   assert.equal(wakeCalls,1);assert.equal(inferenceCalls,0);
-  backendState='Running';await chat.reload();await chat.locator('#backendVerify').waitFor({state:'visible'});
-  await chat.locator('#backendVerify').click();await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
-  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
+  backendState='Running';await chat.reload();
+  await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.textContent.includes('kiểm tra'));
+  assert.equal(await chat.locator('#backendComposerWarning').isHidden(),true);
+  assert.equal(await chat.locator('#backendVerify').count(),0);
+  assert.equal(readinessChecks,0);assert.equal(inferenceCalls,0);
   chat.on('dialog',dialog=>dialog.accept());
   await chat.locator('.model-menu > summary').click();
   await chat.getByRole('button',{name:/Extended 4B/}).click();
@@ -85,9 +87,10 @@ try{
   assert.equal(await lab.locator('.research-image').count(),1);
   assert.equal(wakeCalls,2);assert.equal(inferenceCalls,0);
   backendState='Running';await lab.reload();await lab.locator('#sampleDisclosure summary').click();await lab.locator('[data-scenario="chart-a-feb"]').click();
-  await lab.locator('#researchBackendVerify').waitFor({state:'visible'});await lab.locator('#researchBackendVerify').click();
-  await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.dataset.state==='ready');
-  assert.equal(readinessChecks,2);assert.equal(inferenceCalls,0);
+  await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.textContent.includes('Chưa xác minh'));
+  assert.equal(await lab.locator('#researchBackendHint').isHidden(),true);
+  assert.equal(await lab.locator('#researchBackendVerify').count(),0);
+  assert.equal(readinessChecks,0);assert.equal(inferenceCalls,0);
   assert.deepEqual(errors,[]);
   console.log('Lifecycle browser mock PASS: Chat and Lab wake once, keep drafts/images, send no inference.');
 }finally{await browser?.close();server.close();}

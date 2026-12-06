@@ -946,7 +946,7 @@ function backendWarningText(status,details=state.backendDetails){
   if(status==='Unavailable'&&details?.reason?.startsWith('wake_')){const retryAt=details?.wake_retry_at?new Date(details.wake_retry_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';const retry=retryAt?` Có thể thử lại sau ${retryAt}.`:Number.isFinite(details?.wake_retry_after_ms)?` Có thể thử lại sau khoảng ${Math.ceil(details.wake_retry_after_ms/1000)} giây.`:'';return `Chưa xác nhận được việc đánh thức Space.${retry}${details?.wake_http_status?` HTTP ${details.wake_http_status}.`:''}`;}
   if(status==='Unavailable')return 'Backend không khả dụng. Xem thời điểm kiểm tra và mã trạng thái trong menu hệ thống.';
   if(status==='CONFIG_MISMATCH')return 'Cấu hình model trên Gateway và Space chưa đồng bộ. Câu hỏi và ảnh vẫn được giữ; chưa có inference nào được gửi.';
-  if(status==='NOT_VERIFIED'&&details?.space_status==='Running')return 'Space đang chạy nhưng endpoint model chưa được xác minh. Kiểm tra endpoint trước khi gửi; chưa có inference nào được gọi.';
+  if(status==='NOT_VERIFIED'&&details?.space_status==='Running')return 'Chưa xác minh được trạng thái backend. Vui lòng thử lại sau.';
   if(status==='NOT_VERIFIED')return 'Chưa xác minh được trạng thái backend; Gateway sẽ fail closed nếu endpoint chưa sẵn sàng.';
   return '';
 }
@@ -963,11 +963,8 @@ function setBackendLifecycleStatus(status,checkedAt,details=null) {
   refs.backendLifecycleStatus.lastElementChild.textContent=' '+backendStatusLabel(known,details?.reason)+checked;
   const warning=document.querySelector('#backendComposerWarning');
   if(warning){
-    warning.hidden=known==='Ready';
+    warning.hidden=known==='Ready'||(known==='NOT_VERIFIED'&&details?.reason==='model_endpoint_not_checked'&&details?.space_status==='Running');
     const wakeButton=$('#backendWake');
-    const verifyButton=$('#backendVerify');
-    const canVerify=known==='NOT_VERIFIED'&&details?.space_status==='Running';
-    verifyButton.hidden=!canVerify;verifyButton.disabled=backendVerifyBusy;
     const retryable=known==='Sleeping'||(known==='Unavailable'&&['startup_timeout','wake_response_unverified','wake_request_failed','wake_redirect_unverified','wake_http_rejected','wake_cooldown'].includes(details?.reason));
     wakeButton.hidden=!retryable;
     wakeButton.textContent=known==='Sleeping'?'Đánh thức backend':'Thử đánh thức lại';
@@ -985,17 +982,6 @@ function setBackendLifecycleStatus(status,checkedAt,details=null) {
   updateSendState();
 }
 let backendWakeBusy=false;
-let backendVerifyBusy=false;
-$('#backendVerify').onclick=async()=>{
-  if(backendVerifyBusy||state.busy)return;
-  const modelId=currentModel()?.model_id;if(!modelId)return;
-  backendVerifyBusy=true;$('#backendVerify').disabled=true;$('#backendVerify').textContent='Đang kiểm tra…';
-  try{
-    const data=await backendStatus(cfg.API_BASE_URL,modelId,BACKEND_STATUS_TIMEOUT_MS,{verifyEndpoint:true});
-    if(currentModel()?.model_id===modelId)setBackendLifecycleStatus(data.backend.status,data.backend.checked_at,data.backend);
-  }catch{if(currentModel()?.model_id===modelId){setBackendLifecycleStatus('NOT_VERIFIED',new Date().toISOString(),{reason:'readiness_check_failed',space_status:'Running'});showError('Chưa kiểm tra được endpoint model. Không có inference nào được gửi.');}}
-  finally{backendVerifyBusy=false;$('#backendVerify').textContent='Kiểm tra endpoint';updateSendState();}
-};
 $('#backendWake').onclick=async()=>{
   if(backendWakeBusy||state.busy)return;
   if(!state.turnstileToken){showError('Xác minh Turnstile để đánh thức backend. Sau đó cần xác minh mới trước khi gửi câu hỏi.');refs.verifyTrigger.click();return;}

@@ -23,7 +23,7 @@ try{
   browser=await chromium.launch({channel:'chrome',headless:true});
   const page=await browser.newPage({viewport:{width:1365,height:860}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  let adminStatus=403;let wakeCalls=0;let healthStatus='ready';
+  let adminStatus=403;let wakeCalls=0;let readinessChecks=0;let healthStatus='ready';
   await page.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:healthStatus,capabilities:{models:[
@@ -32,7 +32,13 @@ try{
       {model_id:'m7-7b-nb136',enabled:false,max_new_tokens:[96]},
       ...['q25vl7b-combined-uniform-e3-step9876','q25vl7b-combined-balanced-e3-step9876','q25vl7b-nb256-uniform_s1-step1208'].map(model_id=>({model_id,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]})),
     ],max_new_tokens:[32,64,128]}})});
-    if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'Ready',space_id:'v04',space_status:'Running',space_stage:'RUNNING'},'s3-extended-4b':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'},'m7-7b-nb136':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},inference_drain:{status:'DRAINED',active_leases:0,lease_expires_at:null},deployment:{maintenance:{extended:false,m7:false,combined:false,nb256:true},worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
+if(path==='/admin/overview')return route.fulfill({status:adminStatus,contentType:'application/json',body:adminStatus===200?JSON.stringify({status:'OK',checked_at:'2026-12-01T00:00:00Z',gateway_status:'ready',quota:{status:'available',remaining_seconds:200,total_seconds:300,checked_at:'2026-12-01T00:00:00Z'},backends:{'s3-v04-4b':{status:'NOT_VERIFIED',space_id:'v04',space_status:'Running',space_stage:'RUNNING'},'s3-extended-4b':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'},'m7-7b-nb136':{status:'Sleeping',space_id:'extended',space_status:'Sleeping',space_stage:'SLEEPING'}},capabilities:{models:[{model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]}]},inference_drain:{status:'DRAINED',active_leases:0,lease_expires_at:null},deployment:{maintenance:{extended:false,m7:false,combined:false,nb256:true},worker_version_id:'12345678-1234-4234-8234-123456789abc',extended_backend_revision:'a'.repeat(40),gateway_source_revision:null,persistence_v3_write_enabled:true},logs:{status:'SANITIZED_DIAGNOSTICS',events:[{timestamp:'2026-12-01T00:00:00Z',model_id:'s3-v04-4b',http_status:502,code:'UPSTREAM_FAILURE',request_id:'12345678-1234-4234-8234-123456789abc'}]}}):'{}'});
+    if(path==='/backend-status'){
+      const requestUrl=new URL(route.request().url());
+      assert.equal(requestUrl.searchParams.get('verify'),'1');
+      readinessChecks++;
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:requestUrl.searchParams.get('model_id'),backend:{status:'Ready',checked_at:new Date().toISOString()}})});
+    }
     if(path==='/admin/backend/wake'){
       wakeCalls++;assert.equal(route.request().method(),'POST');
       const modelId=route.request().postDataJSON().model_id;
@@ -84,6 +90,9 @@ try{
   assert.doesNotMatch(await page.locator('#adminDeployment').innerText(),/\[object Object\]/);
   assert.match(await page.locator('#adminRegistry').innerText(),/SSRC v04/);
   assert.match(await page.locator('#adminEvents').innerText(),/UPSTREAM_FAILURE/);
+  const readinessResponse=page.waitForResponse(response=>response.url().includes('/backend-status?')&&response.url().includes('verify=1'));
+  await page.getByRole('button',{name:'Kiểm tra endpoint'}).click();await readinessResponse;
+  assert.equal(readinessChecks,1);
   const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/admin/backend/wake'));
   await page.getByRole('button',{name:'Đánh thức Space Extended'}).click();await wakeResponse;
   await page.getByText('Đã xác minh quyền Admin').waitFor();

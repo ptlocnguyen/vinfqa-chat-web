@@ -101,7 +101,7 @@ async function refresh(){
       const elapsed=physical?.wake_requested_at?` · khởi động đã chờ ${formatWaitElapsed(physical.wake_requested_at)}`:'';
       meta.textContent=`Runtime ${physical?.space_stage||'chưa xác minh'} · kiểm tra ${checked}${elapsed}${physical?.reason?` · ${physical.reason}`:''}`;card.append(meta);
       const models=document.createElement('ul');
-      for(const [id,backend] of members){const item=document.createElement('li');item.append(document.createTextNode(`${MODEL_REGISTRY[id].shortName}: ${backendStatusLabel(backend?.status,backend?.reason)} · endpoint ${backend?.model_status||backend?.status||'NOT_VERIFIED'}`));if(physical?.space_status==='Running'&&backend?.status==='NOT_VERIFIED'){const check=document.createElement('button');check.type='button';check.className='platform-button';check.textContent='Kiểm tra readiness';check.addEventListener('click',()=>void verifyReadiness(id));item.append(document.createElement('br'),check);}models.append(item);}
+      for(const [id,backend] of members){const item=document.createElement('li');item.append(document.createTextNode(`${MODEL_REGISTRY[id].shortName}: ${backendStatusLabel(backend?.status,backend?.reason)} · endpoint ${backend?.model_status||backend?.status||'NOT_VERIFIED'}`));if(physical?.space_status==='Running'&&backend?.status==='NOT_VERIFIED'){const check=document.createElement('button');check.type='button';check.className='platform-button';check.textContent='Kiểm tra endpoint';check.addEventListener('click',()=>void verifyReadiness(id));item.append(document.createElement('br'),check);}models.append(item);}
       card.append(models);
       if(physical?.space_status==='Sleeping'){
         const wakeId=spaceId==='v04'?'s3-v04-4b':'s3-extended-4b';
