@@ -232,14 +232,14 @@ function updateAccountUI() {
   if(accountStatus){accountStatus.hidden=!loggedIn;accountStatus.textContent=loggedIn?`Tài khoản · ${label}`:'';accountStatus.title=loggedIn?String(state.authSession?.user?.user_metadata?.display_name||state.authSession?.user?.email||label):'';}
   refs.sidebarLogin.prepend(icon('circle-user-round'));
   refs.sidebarRegister.prepend(icon(loggedIn?'log-out':'plus'));
-  if (!loggedIn) refs.saveImage.checked = false;
+  refs.saveImage.checked = loggedIn && (current()?.imageSavePreference ?? true);
   updateStorageNotice();
 }
 function updateStorageNotice(){
   const footnote=refs.composerFootnote;
   if(!footnote)return;
   const model=currentModel();const isM7=model?.model_id===UI_MODEL_IDS.M7;const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
-  const message=isCombined?'Các lượt Combined chỉ giữ trong tab; không đồng bộ hội thoại hoặc ảnh vào tài khoản.':!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; toàn bộ bộ ảnh chỉ lưu khi bạn chọn lưu.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được gửi để suy luận và chỉ lưu vào tài khoản khi bạn chọn lưu.';
+  const message=isCombined?'Các lượt Combined chỉ giữ trong tab; không đồng bộ hội thoại hoặc ảnh vào tài khoản.':!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; bộ ảnh được chọn lưu mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được chọn lưu riêng tư mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.';
   footnote.replaceChildren(document.createTextNode(message+' Không gửi dữ liệu cá nhân hoặc nhạy cảm.'));
   if(!state.authSession){footnote.append(' ');const link=htmlElement('a','','Đăng nhập');link.href='./login.html';footnote.append(link);}
 }
@@ -360,10 +360,12 @@ async function loadRemoteHistory() {
 function addSession() {
   state.imageOperation++;
   state.chatSearch='';if(refs.chatSearch)refs.chatSearch.value='';
-  const session = { id: crypto.randomUUID(), title: 'Cuộc trò chuyện mới', messages: [], images: [], modelId:UI_MODEL_IDS.V04, maxNewTokens:32, draft:'', imageStored:false, imageSavePreference:false,imageSetId:crypto.randomUUID() };
+  const session = { id: crypto.randomUUID(), title: 'Cuộc trò chuyện mới', messages: [], images: [], modelId:UI_MODEL_IDS.V04, maxNewTokens:32, draft:'', imageStored:false, imageSavePreference:Boolean(state.authSession),imageSetId:crypto.randomUUID() };
   state.sessions.unshift(session);
-  while (state.sessions.length > MAX_SESSIONS) {
-    const removed = state.sessions.pop();
+  while (state.sessions.filter(item=>!item.remote).length > MAX_SESSIONS) {
+    let oldestLocal=state.sessions.length-1;
+    while(state.sessions[oldestLocal].remote)oldestLocal--;
+    const [removed] = state.sessions.splice(oldestLocal,1);
     if (removed) releaseSessionImages([removed]);
   }
   state.active = session.id;
@@ -492,7 +494,7 @@ function render() {
   const followBottom=sessionChanged||refs.messages.scrollHeight-refs.messages.scrollTop-refs.messages.clientHeight<120;
   const previousScrollTop=refs.messages.scrollTop;
   state.renderedSessionId=state.active;
-  if(sessionChanged){refs.question.value=session.draft||'';resizeInput();}
+  if(sessionChanged){refs.question.value=session.draft||'';refs.saveImage.checked=Boolean(state.authSession&&session.imageSavePreference);resizeInput();}
   if(session){const token=session.modelId===UI_MODEL_IDS.M7?32:(session.maxNewTokens || (session.modelId===UI_MODEL_IDS.EXTENDED?64:32));const input=refs.tokenInputs.find(item=>Number(item.value)===token);if(input)input.checked=true;}
   refs.empty.hidden = session.messages.length > 0;
   refs.messages.classList.toggle('active', session.messages.length > 0);
@@ -751,7 +753,7 @@ function queueChooseFiles(files,options){
   state.imageQueue=job.catch(()=>{});return job;
 }
 function moveImage(id,to){const session=current();if(sessionLocked(session))return;state.imageOperation++;session.images=disambiguateNames(moveItem(imagesOf(session),id,to));syncImageChip();}
-function removeSelectedImage(id){const session=current();if(sessionLocked(session))return;state.imageOperation++;const images=imagesOf(session);const removed=images.find(item=>item.id===id);if(removed?.url)URL.revokeObjectURL(removed.url);session.images=disambiguateNames(removeItem(images,id));session.imageSavePreference=false;refs.saveImage.checked=false;syncImageChip();updateSendState();}
+function removeSelectedImage(id){const session=current();if(sessionLocked(session))return;state.imageOperation++;const images=imagesOf(session);const removed=images.find(item=>item.id===id);if(removed?.url)URL.revokeObjectURL(removed.url);session.images=disambiguateNames(removeItem(images,id));syncImageChip();updateSendState();}
 function resetChallenge() {
   state.turnstileToken = '';
   state.turnstileNeedsReset=true;
@@ -1227,6 +1229,7 @@ refs.chatSearch?.addEventListener('input',()=>{state.chatSearch=refs.chatSearch.
 refs.sidebar.addEventListener('scroll',hideChatTooltip,{passive:true});
 addEventListener('resize',hideChatTooltip);
 refs.modelSelector.addEventListener('change',()=>{const next=refs.modelSelector.value;switchBackend(next);});
+refs.saveImage.addEventListener('change',()=>{const session=current();if(session&&!sessionLocked(session))session.imageSavePreference=Boolean(state.authSession&&refs.saveImage.checked);});
 $('#newChat').onclick=()=>{if(!state.busy){const defaultInput=refs.tokenInputs.find((input)=>Number(input.value)===DEFAULT_MAX_NEW_TOKENS);if(defaultInput)defaultInput.checked=true;addSession();showError();closeSidebar();}};
 function closeSidebar(restoreFocus = false){refs.sidebar.classList.remove('open');refs.sidebarBackdrop.hidden=true;if(restoreFocus)refs.openSidebar.focus();}
 refs.openSidebar.onclick=()=>{hideChatTooltip();if(matchMedia('(min-width: 1025px)').matches){document.querySelector('.app-shell').classList.toggle('sidebar-collapsed');applySidebarWidth();return;}refs.sidebar.classList.add('open');refs.sidebarBackdrop.hidden=false;refs.closeSidebar.focus();};
@@ -1305,8 +1308,8 @@ async function initialize() {
   setupProgressiveDisclosure();
   if (authConfigured) state.authSession = await getSession();
   updateAccountUI();
-  const loaded = await loadRemoteHistory();
-  if (loaded) render(); else addSession();
+  await loadRemoteHistory();
+  addSession();
   syncModelControls();
   initTurnstile();
 }

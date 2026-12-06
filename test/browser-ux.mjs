@@ -53,6 +53,8 @@ try{
   const page=await context.newPage();page.on('pageerror',error=>pageErrors.push(error.message));
   const waitMobileSidebar=async()=>page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);
   await page.goto(origin,{waitUntil:'domcontentloaded'});
+  await page.locator('.chat-item.active').getByText('Cuộc trò chuyện mới').waitFor();
+  assert.equal(await page.locator('#saveImage').isChecked(),false);
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'idle');
   assert.equal(await page.evaluate(()=>window.__qaWidgetCounts.render),0);
   await page.locator('#openVerification').click();
