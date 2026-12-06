@@ -62,6 +62,7 @@ try{
       models:[{model_id:'s3-v04-4b',enabled:true},{model_id:'s3-extended-4b',enabled:true},{model_id:'m7-7b-nb136',enabled:true}]}};
     else if(url.pathname==='/backend-status')data={model_id:url.searchParams.get('model_id'),backend:{status:'Ready',checked_at:new Date().toISOString()}};
     else if(url.pathname==='/quota')data={status:'available',remaining_seconds:250,base_seconds:300,checked_at:new Date().toISOString()};
+    else if(url.pathname==='/admin/overview')return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'ADMIN_FORBIDDEN'})});
     else throw Error('Unexpected Gateway '+url.pathname);
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
   });

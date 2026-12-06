@@ -36,6 +36,7 @@ try{
     }
     if(path==='/backend-status'){const modelId=new URL(route.request().url()).searchParams.get('model_id')||'s3-v04-4b';await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:modelId,backend:{status:'NOT_VERIFIED',reason:'model_endpoint_not_checked',space_status:'Running',checked_at:new Date().toISOString()}})});return;}
     if(path==='/quota'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(quotaMode==='unavailable'?{status:'unavailable'}:{status:'available',remaining_seconds:quotaMode==='low'?30:quotaMode==='exhausted'?0:289,base_seconds:300,checked_at:new Date().toISOString()})});return;}
+    if(path==='/admin/overview'){await route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'ADMIN_FORBIDDEN'})});return;}
     if(path==='/history'&&route.request().method()==='GET'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({conversations:[{id:'11111111-1111-4111-8111-111111111111',title:'Phiên tài khoản',messages:[]}]})});return;}
     if(path.startsWith('/history/')&&route.request().method()==='DELETE'){remoteDeleteAttempts++;throw Error('Research branch must not delete cloud history');}
     assert.ok(['/infer','/infer-multi','/infer-combined'].includes(path),`Unexpected Gateway path ${path}`);
@@ -217,7 +218,7 @@ try{
   healthMode='ready';
   await page.setViewportSize({width:1440,height:900});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
-  await page.locator('.sidebar .platform-nav a[href="./research.html"]').waitFor();
+  await page.locator('.topbar .platform-nav a[href="./research.html"]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('.chat-row').length===1);
   await page.locator('#newChat').click();
   assert.equal(await page.locator('.chat-row').count(),2);

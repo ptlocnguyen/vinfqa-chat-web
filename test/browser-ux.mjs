@@ -33,6 +33,7 @@ try{
       ...['q25vl7b-combined-uniform-e3-step9876','q25vl7b-combined-balanced-e3-step9876','q25vl7b-nb256-uniform_s1-step1208'].map(model_id=>({model_id,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]})),
     ]}};
     else if(url.pathname==='/history')data={conversations:[]};
+    else if(url.pathname==='/admin/overview')return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'ADMIN_FORBIDDEN'})});
     else if(url.pathname==='/backend-status')data={model_id:url.searchParams.get('model_id'),backend:{status:'Ready',checked_at:new Date().toISOString()}};
     else if(url.pathname==='/quota')data={status:'available',remaining_seconds:289,base_seconds:300,checked_at:new Date().toISOString()};
     else if(['/infer','/infer-multi','/infer-combined'].includes(url.pathname)){

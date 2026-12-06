@@ -64,13 +64,16 @@ try{
   await page.getByText('Gateway đang tạm dừng').waitFor();
   assert.equal(await page.getByText('Chưa khả dụng theo Gateway').count(),6);
   healthStatus='ready';
-  await page.getByRole('link',{name:'Admin'}).click();
+  assert.equal(await page.locator('.platform-nav a[href="./admin.html"]').isVisible(),false);
+  await page.goto(`${base}/admin.html`);
   await page.getByText('Cần đăng nhập').waitFor();
   assert.equal(await page.locator('#adminContent').isVisible(),false);
   assert.equal(await page.locator('#adminSignIn a').isVisible(),true);
   await page.evaluate(()=>sessionStorage.setItem('vinfqa.auth.tab-session',JSON.stringify({access_token:'fixture.jwt',refresh_token:'fixture-refresh',expires_at:Math.floor(Date.now()/1000)+3600})));
   await page.reload();await page.getByText('không có quyền Admin').waitFor();
+  assert.equal(await page.locator('.platform-nav a[href="./admin.html"]').isVisible(),false);
   adminStatus=200;await page.reload();await page.getByText('Đã xác minh quyền Admin').waitFor();
+  await page.locator('.platform-nav a[href="./admin.html"]').waitFor({state:'visible'});
   assert.match(await page.locator('#adminBackends').innerText(),/Space Extended · Sleeping/);
   assert.match(await page.locator('#adminBackends').innerText(),/M7 QLoRA 7B: Đang ngủ/);
   assert.match(await page.locator('#adminGateway').innerText(),/Gateway: ready/);
@@ -88,8 +91,9 @@ try{
   if(screenshots)await page.screenshot({path:`${screenshots}/platform-admin-desktop-mock.png`,fullPage:true});
   await page.setViewportSize({width:375,height:812});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.getByRole('link',{name:'Models & Research'}).click();
+  await page.getByRole('link',{name:'Models',exact:true}).click();
   await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
+  await page.locator('.platform-nav a[href="./admin.html"]').waitFor({state:'visible'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'Chế độ sáng'}).click();
   assert.equal(await page.locator('html').evaluate(node=>node.classList.contains('theme-light')),true);
