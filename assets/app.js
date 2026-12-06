@@ -888,6 +888,13 @@ async function send() {
     assistant.text = typeof payload.answer === 'string' ? payload.answer : '';
     assistant.meta = payload.provenance || null;
     if(assistant.meta)assistant.meta={...assistant.meta,request_id:payload.request_id||null,client_recorded_at:new Date().toISOString()};
+    if(currentModel()?.model_id===model.model_id && state.backendState==='NOT_VERIFIED'){
+      const checkedAt=new Date().toISOString();
+      setBackendLifecycleStatus('Ready',checkedAt,{status:'Ready',reason:'inference_completed',checked_at:checkedAt,
+        space_status:'Running',endpoint_status:'Ready'});
+      clearTimeout(state.backendStatusTimer);
+      state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),5000);
+    }
      assistant.createdAt = new Date().toISOString();
     if (payload.image_saved === true) session.imageStored = true;
     if (isCombined||payload.history_mode === 'LOCAL_ONLY')
