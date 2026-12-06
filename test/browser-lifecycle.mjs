@@ -32,7 +32,7 @@ try{
     if(url.pathname==='/backend-status'){
       if(url.searchParams.get('verify')==='1'){readinessChecks++;backendState='Ready';}
       const backend=backendState==='Running'?{status:'NOT_VERIFIED',reason:'model_endpoint_not_checked',space_status:'Running',checked_at:new Date().toISOString()}
-        :{status:backendState,checked_at:new Date().toISOString()};
+        :{status:backendState,space_status:backendState==='Ready'?'Running':undefined,checked_at:new Date().toISOString()};
       return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:url.searchParams.get('model_id'),backend})});
     }
     if(url.pathname==='/quota')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'available',remaining_seconds:290,base_seconds:300})});
@@ -64,15 +64,19 @@ try{
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
   assert.equal(wakeCalls,1);assert.equal(inferenceCalls,0);
   backendState='Running';await chat.reload();
-  await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.textContent.includes('kiểm tra'));
+  await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
   assert.equal(await chat.locator('#backendComposerWarning').isHidden(),true);
   assert.equal(await chat.locator('#backendVerify').count(),0);
+  assert.equal(readinessChecks,1);
   await chat.locator('.system-menu > summary').click();
-  await chat.getByRole('button',{name:'Kiểm tra endpoint'}).click();
+  await chat.getByRole('button',{name:'Kiểm tra lại backend'}).click();
   await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
   assert.match(await chat.locator('#backendStatusCheckResult').innerText(),/Không gửi inference/);
-  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
+  assert.equal(readinessChecks,2);assert.equal(inferenceCalls,0);
+  await chat.locator('.system-menu > summary').click();
   await chat.setViewportSize({width:390,height:844});
+  await chat.locator('.system-menu > summary').click();
+  await chat.waitForFunction(()=>{const rect=document.querySelector('#backendStatusCheck')?.getBoundingClientRect();return rect&&rect.left>=0&&rect.right<=innerWidth;});
   const statusButton=await chat.locator('#backendStatusCheck').boundingBox();
   assert.ok(statusButton&&statusButton.x>=0&&statusButton.x+statusButton.width<=390,'Status check stays visible on mobile');
   await chat.setViewportSize({width:1365,height:800});
@@ -95,10 +99,10 @@ try{
   assert.equal(await lab.locator('.research-image').count(),1);
   assert.equal(wakeCalls,2);assert.equal(inferenceCalls,0);
   backendState='Running';await lab.reload();await lab.locator('#sampleDisclosure summary').click();await lab.locator('[data-scenario="chart-a-feb"]').click();
-  await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.textContent.includes('Chưa xác minh'));
+  await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.dataset.state==='ready');
   assert.equal(await lab.locator('#researchBackendHint').isHidden(),true);
   assert.equal(await lab.locator('#researchBackendVerify').count(),0);
-  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
+  assert.equal(readinessChecks,3);assert.equal(inferenceCalls,0);
   assert.deepEqual(errors,[]);
   console.log('Lifecycle browser mock PASS: Chat and Lab wake once, keep drafts/images, send no inference.');
 }finally{await browser?.close();server.close();}

@@ -994,10 +994,10 @@ function setBackendLifecycleStatus(status,checkedAt,details=null) {
 let backendWakeBusy=false;
 let backendCheckBusy=false;
 async function checkBackendFromMenu(){
-  if(backendCheckBusy||state.busy||!state.configured)return;
+  if(backendCheckBusy||state.backendStatusBusy||state.busy||!state.configured)return;
   const modelId=currentModel()?.model_id;if(!modelId)return;
   const button=$('#backendStatusCheck');const result=$('#backendStatusCheckResult');
-  const verifyEndpoint=state.backendState==='NOT_VERIFIED'&&state.backendDetails?.space_status==='Running';
+  const verifyEndpoint=state.backendDetails?.space_status==='Running';
   backendCheckBusy=true;button.disabled=true;button.textContent='Đang kiểm tra…';
   result.hidden=false;result.textContent='Đang kiểm tra model đang chọn; không gửi inference.';
   try{
@@ -1026,6 +1026,7 @@ $('#backendWake').onclick=async()=>{
   }catch{void checkBackendStatus();}
   finally{backendWakeBusy=false;$('#backendWake').disabled=false;}
 };
+const autoVerifyAttempted=new Set();
 async function checkBackendStatus() {
   if (!refs.backendLifecycleStatus || document.hidden || !state.configured) return;
   clearTimeout(state.backendStatusTimer);
@@ -1033,9 +1034,23 @@ async function checkBackendStatus() {
   const model=currentModel();if(!model)return;
   const requestedModelId=model.model_id;
   state.backendStatusBusy=true;
+  const checkButton=$('#backendStatusCheck');
+  if(checkButton){checkButton.disabled=true;checkButton.textContent='Đang kiểm tra…';}
   try {
-    const data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS);
-    const status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    let data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS);
+    let status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    if(status==='NOT_VERIFIED'&&data.backend?.reason==='model_endpoint_not_checked'&&data.backend?.space_status==='Running'&&
+      !autoVerifyAttempted.has(requestedModelId)&&currentModel()?.model_id===requestedModelId){
+      autoVerifyAttempted.add(requestedModelId);
+      setBackendLifecycleStatus(status,data.backend.checked_at,data.backend);
+      try{
+        data=await backendStatus(cfg.API_BASE_URL,requestedModelId,BACKEND_STATUS_TIMEOUT_MS,{verifyEndpoint:true});
+        status=Object.hasOwn(BACKEND_STATUS_LABELS,data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+      }catch{
+        data={backend:{status:'NOT_VERIFIED',reason:'readiness_check_failed',space_status:'Running',checked_at:new Date().toISOString()}};
+        status='NOT_VERIFIED';
+      }
+    }
     if(currentModel()?.model_id===requestedModelId)setBackendLifecycleStatus(status,data.backend?.checked_at,data.backend);else state.backendStatusQueued=true;
     const delay=nextStartupPollMs(status,state.startupPolls);
     if(delay){state.startupPolls++;state.backendStatusTimer=setTimeout(()=>void checkBackendStatus(),delay);}
@@ -1045,6 +1060,7 @@ async function checkBackendStatus() {
   }
   finally {
     state.backendStatusBusy=false;
+    if(checkButton){checkButton.disabled=backendCheckBusy;checkButton.textContent=state.backendState==='NOT_VERIFIED'&&state.backendDetails?.space_status==='Running'?'Kiểm tra endpoint':'Kiểm tra lại backend';}
     if(state.backendStatusQueued&&!document.hidden){state.backendStatusQueued=false;setTimeout(()=>void checkBackendStatus(),0);}
   }
 }

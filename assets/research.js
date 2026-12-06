@@ -12,6 +12,7 @@ const $=selector=>document.querySelector(selector);
 const refs={gateway:$('#researchGateway'),backend:$('#researchBackend'),notice:$('#researchNotice'),library:$('#sampleLibrary'),images:$('#researchImages'),imageCount:$('#imageCount'),hashStatus:$('#imageHashStatus'),files:$('#researchFiles'),drop:$('#researchDrop'),trials:$('#researchTrials'),capability:$('#researchCapability'),verify:$('#researchVerify'),widget:$('#researchWidget'),retry:$('#researchRetry'),turnstileStatus:$('#researchTurnstileStatus')};
 const state={health:null,images:[],trials:[],scenarioId:null,activeTrialId:null,busy:false,loadingImages:false,turnstileToken:'',widgetId:null,widgetEpoch:0,widgetTheme:'',widgetNeedsReset:false,widgetOpened:false,turnstileTimer:null,backendModelId:null,backendEpoch:0,backendState:'NOT_VERIFIED',backendTimer:null,backendWakeRetryTimer:null,startupPolls:0,wakeBusy:false};
 let backendWaitClock=null,backendDisplayDetails={};
+const autoVerifyAttempted=new Set();
 const apiBase=typeof cfg.API_BASE_URL==='string'?cfg.API_BASE_URL.replace(/\/$/,''):'';
 const configured=/^https:\/\//.test(apiBase)&&Boolean(cfg.TURNSTILE_SITE_KEY);
 const models=()=>compatibleModels(state.health,state.images.length);
@@ -60,9 +61,23 @@ async function checkBackendStatus(modelId,force=false){
   state.backendModelId=modelId;const epoch=++state.backendEpoch;
   refs.backend.textContent='Backend: đang kiểm tra';refs.backend.dataset.state='unknown';
   try{
-    const data=await backendStatus(apiBase,modelId,12000);
+    let data=await backendStatus(apiBase,modelId,12000);
     if(epoch!==state.backendEpoch)return;
-    const status=['Ready','WakeRequested','Starting','Sleeping','CONFIG_MISMATCH','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    let status=['Ready','WakeRequested','Starting','Sleeping','CONFIG_MISMATCH','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    if(status==='NOT_VERIFIED'&&data.backend?.reason==='model_endpoint_not_checked'&&data.backend?.space_status==='Running'&&
+      !autoVerifyAttempted.has(modelId)){
+      autoVerifyAttempted.add(modelId);
+      updateResearchBackendHint(status,data.backend);
+      refs.backend.textContent='Backend: đang xác minh endpoint';
+      try{
+        data=await backendStatus(apiBase,modelId,12000,{verifyEndpoint:true});
+        status=['Ready','WakeRequested','Starting','Sleeping','CONFIG_MISMATCH','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+      }catch{
+        data={backend:{status:'NOT_VERIFIED',reason:'readiness_check_failed',space_status:'Running',checked_at:new Date().toISOString()}};
+        status='NOT_VERIFIED';
+      }
+      if(epoch!==state.backendEpoch)return;
+    }
     updateResearchBackendHint(status,data.backend||{});
     refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${backendStatusLabel(status,data.backend?.reason)}`;
     refs.backend.dataset.state=status.toLowerCase();
