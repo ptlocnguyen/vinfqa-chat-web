@@ -1,5 +1,5 @@
-import {MODEL_REGISTRY,researchCapabilities} from './model-registry.mjs';
-import {safeProvenance} from './conversation-export.mjs';
+import {MODEL_REGISTRY,expectedInferenceMode,researchCapabilities} from './model-registry.mjs?v=20261206-3';
+import {safeProvenance} from './conversation-export.mjs?v=20261206-3';
 
 // These four public PNGs were read visually against the values below. Hashes lock the
 // reference answers to the exact images; a changed PNG must be reviewed again.
@@ -50,8 +50,8 @@ export function makeResearchForm(trial,images,turnstileToken){
 
 export function checkedResult(payload,trial,imageCount){
   const provenance=payload?.provenance;
-  const expectedMode=MODEL_REGISTRY[trial.modelId]?.endpoint==='/infer-combined'?'COMBINED_7B_E3':trial.modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':trial.modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04';
-  if(payload?.status!=='INFERENCE_COMPLETED'||typeof payload.answer!=='string'||!provenance||
+  const expectedMode=expectedInferenceMode(trial.modelId);
+  if(!expectedMode||payload?.status!=='INFERENCE_COMPLETED'||typeof payload.answer!=='string'||!provenance||
       provenance.verification_status!=='VERIFIED'||provenance.inference_mode!==expectedMode||
       (provenance.model_id!=null&&provenance.model_id!==trial.modelId)||
       provenance.max_new_tokens!==trial.maxNewTokens||provenance.requested_max_new_tokens!==trial.maxNewTokens||

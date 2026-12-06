@@ -37,6 +37,18 @@ export const MODEL_REGISTRY = Object.freeze({
   ])),
 });
 
+export function expectedInferenceMode(modelId) {
+  const model=MODEL_REGISTRY[modelId];
+  if (!model || model.endpoint==='catalog-only') return null;
+  if (modelId===UI_MODEL_IDS.V04) return 'SSRC_V04';
+  if (modelId===UI_MODEL_IDS.EXTENDED) return 'EXTENDED_DEMO';
+  if (modelId===UI_MODEL_IDS.M7) return 'M7_MULTI_IMAGE_DEMO';
+  if (modelId==='q25vl7b-nb256-frozen') return 'NB256_FROZEN_RESEARCH';
+  if (modelId.startsWith('q25vl7b-nb256-')) return 'NB256_MATCHED_DEV';
+  if (model.endpoint==='/infer-combined') return 'COMBINED_7B_E3';
+  return null;
+}
+
 export function researchCapabilities(healthPayload,imageCount) {
   if(healthPayload?.status!=='ready'||!Array.isArray(healthPayload?.capabilities?.models))return [];
   const advertised=new Map(healthPayload.capabilities.models.map(model=>[model?.model_id,model]));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {MODEL_REGISTRY,researchCapabilities} from '../assets/model-registry.mjs';
 import {makeResearchForm,checkedResult} from '../assets/research-core.mjs';
+import {safeProvenance} from '../assets/conversation-export.mjs';
 
 const catalog=JSON.parse(await readFile(new URL('../assets/research-registry.v1.json',import.meta.url)));
 const id='q25vl7b-combined-uniform-e3-step9876';
@@ -44,4 +45,14 @@ test('Combined Lab request remains tab-only and checks output identity',()=>{
     requested_max_new_tokens:96,max_new_tokens:96,output_tokens:2,image_count:2}};
   assert.equal(checkedResult(payload,trial,2)?.answer,'42');
   assert.equal(checkedResult(payload,trial,3),null);
+  const nbId='q25vl7b-nb256-uniform_s1-step1208';
+  const nbTrial={...trial,modelId:nbId};
+  const nbPayload={...payload,provenance:{...payload.provenance,model_id:nbId,inference_mode:'NB256_MATCHED_DEV',
+    runtime_fingerprint:'a'.repeat(64),artifact_manifest_sha256:'b'.repeat(64)}};
+  assert.equal(checkedResult(nbPayload,nbTrial,2)?.answer,'42');
+  assert.equal(safeProvenance(nbPayload.provenance).runtime_fingerprint,'a'.repeat(64));
+  assert.equal(safeProvenance(nbPayload.provenance).artifact_manifest_sha256,'b'.repeat(64));
+  assert.equal(checkedResult(payload,nbTrial,2),null);
+  assert.equal(checkedResult(nbPayload,trial,2),null);
+  assert.equal(checkedResult({...nbPayload,provenance:{...nbPayload.provenance,inference_mode:'COMBINED_7B_E3'}},nbTrial,2),null);
 });

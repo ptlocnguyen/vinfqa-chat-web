@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assistantModelLabel,provenanceBranch,provenancePresentation,supportedTokenLimits} from '../assets/inference-mode.mjs';
+import {expectedInferenceMode} from '../assets/model-registry.mjs';
+
+test('model identity selects exact E3 and NB256 provenance modes',()=>{
+  assert.equal(expectedInferenceMode('q25vl7b-combined-uniform-e3-step9876'),'COMBINED_7B_E3');
+  assert.equal(expectedInferenceMode('q25vl7b-nb256-uniform_s1-step1208'),'NB256_MATCHED_DEV');
+  assert.equal(expectedInferenceMode('q25vl7b-nb256-frozen'),'NB256_FROZEN_RESEARCH');
+  assert.equal(expectedInferenceMode('unknown-model'),null);
+  const view=provenancePresentation({inference_mode:'NB256_MATCHED_DEV',output_tokens:3,
+    requested_max_new_tokens:96,max_new_tokens:96,verification_status:'VERIFIED',possible_truncation:false});
+  assert.equal(view.modeLabel,'NB256 7B');
+  assert.equal(view.verified,true);
+});
 
 test('Extended options require both UI flag and verified gateway capability',()=>{
   const health={capabilities:{max_new_tokens:[32,64,128],extended_demo:true}};

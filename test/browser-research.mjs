@@ -47,7 +47,7 @@ try{
     const imageCount=isMulti?(text.match(/name="images"/g)||[]).length:1;
     requests.push({path,modelId,cap,imageCount});
     if(text.includes('MOCK_QUOTA')){await route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({status:'ERROR',code:'HF_QUOTA_EXHAUSTED',request_id:`mock-${requests.length}`})});return;}
-    const provenance={inference_mode:isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',requested_max_new_tokens:cap,max_new_tokens:cap,output_tokens:3,verification_status:'VERIFIED',elapsed_seconds:.04};
+    const provenance={inference_mode:modelId?.startsWith('q25vl7b-nb256-')?'NB256_MATCHED_DEV':isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',requested_max_new_tokens:cap,max_new_tokens:cap,output_tokens:3,verification_status:'VERIFIED',elapsed_seconds:.04};
     if(isMulti)Object.assign(provenance,{model_id:modelId,image_count:imageCount});
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'INFERENCE_COMPLETED',answer:text.includes('LONG_ANSWER')?'Kết quả mock dài để kiểm tra xuống dòng và bố cục. '.repeat(28):imageCount===4?'85':'24',request_id:`mock-${requests.length}`,provenance})});
   });

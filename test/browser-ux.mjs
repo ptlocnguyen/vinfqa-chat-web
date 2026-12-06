@@ -43,7 +43,7 @@ try{
       requests.push({path:url.pathname,modelId,token});
       if(text.includes('QA_429')){await route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({code:'MOCK_RATE_LIMIT',message:'Lỗi mock HTTP 429',request_id:'qa-error',timestamp:new Date().toISOString()})});return;}
       data={status:'INFERENCE_COMPLETED',answer:text.includes('QA_LONG')?'Câu trả lời MOCK dài '+('chuỗi_liên_tục_'.repeat(60)):'Câu trả lời MOCK',request_id:`qa-${requests.length}`,history_mode:modelId==='m7-7b-nb136'||isCombined?'LOCAL_ONLY':'NONE',provenance:{
-        inference_mode:isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',
+        inference_mode:modelId?.startsWith('q25vl7b-nb256-')?'NB256_MATCHED_DEV':isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',
         model_id:modelId,requested_max_new_tokens:token,max_new_tokens:token,output_tokens:3,image_count:isCombined?4:modelId==='m7-7b-nb136'?4:1,
         elapsed_seconds:.01,verification_status:'VERIFIED',possible_truncation:false,backend_revision:'LOCAL_MOCK',
       }};

@@ -1,7 +1,7 @@
 import {accountLabel, authConfigured, fetchPrivateImage, getSession, signOut} from './supabase-auth.js';
-import {assistantModelLabel,DEFAULT_MAX_NEW_TOKENS,provenanceBranch,provenancePresentation, supportedTokenLimits as readSupportedTokenLimits} from './inference-mode.mjs';
-import {UI_MODEL_IDS,backendForUiChoice,MODEL_REGISTRY,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs';
-import {conversationMarkdown,exportConversation,safeProvenance} from './conversation-export.mjs';
+import {assistantModelLabel,DEFAULT_MAX_NEW_TOKENS,provenanceBranch,provenancePresentation, supportedTokenLimits as readSupportedTokenLimits} from './inference-mode.mjs?v=20261206-3';
+import {UI_MODEL_IDS,backendForUiChoice,expectedInferenceMode,MODEL_REGISTRY,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs?v=20261206-3';
+import {conversationMarkdown,exportConversation,safeProvenance} from './conversation-export.mjs?v=20261206-3';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.mjs';
 import {recallQuestion} from './question-recall.mjs';
@@ -881,7 +881,7 @@ async function send() {
     if (payload.status !== 'INFERENCE_COMPLETED') throw Error('Backend không hoàn thành lượt suy luận.');
     if(isCombined){
       const meta=payload.provenance;
-      if(!meta||meta.verification_status!=='VERIFIED'||meta.inference_mode!=='COMBINED_7B_E3'||meta.model_id!==model.model_id||
+      if(!meta||meta.verification_status!=='VERIFIED'||meta.inference_mode!==expectedInferenceMode(model.model_id)||meta.model_id!==model.model_id||
         meta.max_new_tokens!==96||meta.requested_max_new_tokens!==96||!Number.isInteger(meta.output_tokens)||meta.output_tokens<0||meta.output_tokens>96||meta.image_count!==images.length)
         throw Error('Provenance Combined không khớp model, số ảnh hoặc giới hạn đã chọn. Kết quả chưa được xác nhận.');
     }
