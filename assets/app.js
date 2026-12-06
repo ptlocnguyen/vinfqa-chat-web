@@ -55,7 +55,7 @@ function setupProgressiveDisclosure(){
   const topbar=document.querySelector('.topbar');
   const quota=makeMenu('quota-menu','GPU --',topbar,document.querySelector('.gpu-quota-strip'));
   const quotaStrip=$('#gpuQuota');quota.panel.append(quotaStrip);
-  quota.summary.setAttribute('aria-label','Mở chi tiết quota ZeroGPU');
+  quota.summary.setAttribute('title','Mở chi tiết quota ZeroGPU');
   const miniTop=htmlElement('span','mini-quota-top');
   miniTop.append(htmlElement('i','mini-quota-dot'));
   miniTop.append(htmlElement('span','mini-quota-label-desktop','ZeroGPU demo'));
