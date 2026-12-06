@@ -43,6 +43,12 @@ try{
   await page.goto(`${base}/models.html`);
   await page.getByText('Capabilities đã đọc từ Gateway.').waitFor();
   assert.equal(await page.locator('#modelCards article').count(),24);
+  assert.equal(await page.locator('#modelCards details.research-artifact-details').count(),18);
+  const artifactDetails=page.locator('#modelCards details.research-artifact-details').first();
+  assert.equal(await artifactDetails.evaluate(node=>node.open),false);
+  await artifactDetails.locator('summary').click();
+  assert.equal(await artifactDetails.evaluate(node=>node.open),true);
+  assert.match(await artifactDetails.innerText(),/Adapter SHA-256/);
   assert.equal(await page.locator('#modelCards').getByText('RESEARCH_ONLY · không mở suy luận').count(),5);
   assert.equal(await page.locator('#modelCards').getByText('M7 QLoRA 7B').count(),1);
   for(const name of ['Combined Uniform E3','Combined Balanced E3','Uniform · S1']){
