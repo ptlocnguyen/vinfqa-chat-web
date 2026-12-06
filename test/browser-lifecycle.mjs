@@ -71,6 +71,7 @@ try{
   await chat.locator('.system-menu > summary').click();
   await chat.getByRole('button',{name:'Kiểm tra lại backend'}).click();
   await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
+  await chat.waitForFunction(()=>document.querySelector('#backendStatusCheckResult')?.textContent.includes('Không gửi inference.'));
   assert.match(await chat.locator('#backendStatusCheckResult').innerText(),/Không gửi inference/);
   assert.equal(readinessChecks,2);assert.equal(inferenceCalls,0);
   await chat.locator('.system-menu > summary').click();
