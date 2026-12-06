@@ -258,7 +258,9 @@ try{
   const signedPage=await context.newPage();signedPage.on('dialog',dialog=>void dialog.accept());
   await signedPage.goto(origin,{waitUntil:'domcontentloaded'});
   await signedPage.getByRole('button',{name:/Phiên tài khoản/}).first().waitFor();
-  await signedPage.locator('.chat-row').first().getByRole('button',{name:/Thao tác hội thoại/}).click();
+  await signedPage.locator('.chat-item.active').getByText('Cuộc trò chuyện mới').waitFor();
+  assert.equal(await signedPage.locator('#saveImage').isChecked(),true);
+  await signedPage.locator('.chat-row').filter({hasText:'Phiên tài khoản'}).getByRole('button',{name:/Thao tác hội thoại/}).click();
   assert.match(await signedPage.getByRole('menuitem',{name:/Ẩn khỏi tab/}).innerText(),/không xóa trên tài khoản/);
   if(screenshots)await signedPage.screenshot({path:`${screenshots}/chat-cloud-menu-local-mock.png`,fullPage:true});
   await signedPage.getByRole('menuitem',{name:/Ẩn khỏi tab/}).click();
