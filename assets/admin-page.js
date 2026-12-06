@@ -1,6 +1,6 @@
 import {getSession} from './supabase-auth.js';
 import {MODEL_REGISTRY} from './model-registry.mjs';
-import {backendStatusLabel,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-1';
+import {backendStatusLabel,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-2';
 
 const byId=id=>document.getElementById(id);
 const status=byId('adminStatus');
@@ -36,6 +36,28 @@ async function wake(modelId){
     await refresh();
   }catch{status.textContent='Chưa xác minh được yêu cầu khởi động. Không tự gửi lại.';}
   finally{wakeBusy=false;}
+}
+async function restartSpace(modelId){
+  if(wakeBusy||!confirm(`Restart Space ${modelId==='s3-v04-4b'?'SSRC v04':'Extended'}? Chỉ tiếp tục khi runtime đang ngủ hoặc báo lỗi và không có inference chạy.`))return;
+  wakeBusy=true;status.textContent='Đang yêu cầu Hugging Face restart Space qua quyền Admin…';
+  try{
+    const session=await getSession();if(!session?.access_token)throw Error('AUTH_REQUIRED');
+    const response=await fetch(`${api.replace(/\/$/,'')}/admin/backend/restart`,{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({model_id:modelId}),signal:AbortSignal.timeout(20000)});
+    const data=await response.json();
+    if(!response.ok||data.model_id!==modelId)throw Error(data.code||'RESTART_FAILED');
+    status.textContent=`${MODEL_REGISTRY[modelId].shortName}: yêu cầu restart đã được chấp nhận. Không có inference nào được gửi.`;
+    await refresh();
+  }catch(error){status.textContent=error.message==='SPACE_RESTART_NOT_CONFIGURED'?'Restart qua Gateway chưa được cấu hình; dùng quyền chủ sở hữu trong Hugging Face Space settings.':'Không xác minh được restart. Kiểm tra Admin overview và trạng thái Space; không gửi inference tự động.';}
+  finally{wakeBusy=false;}
+}
+async function verifyReadiness(modelId){
+  status.textContent=`Đang kiểm tra endpoint của ${MODEL_REGISTRY[modelId].shortName}; không gửi inference…`;
+  try{
+    const response=await fetch(`${api.replace(/\/$/,'')}/backend-status?model_id=${encodeURIComponent(modelId)}&verify=1`,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const data=await response.json();if(!response.ok||data.model_id!==modelId)throw Error('READINESS_CONTRACT');
+    status.textContent=`${MODEL_REGISTRY[modelId].shortName}: ${backendStatusLabel(data.backend?.status,data.backend?.reason)} · kiểm tra ${data.backend?.checked_at||'NOT_VERIFIED'}. Không gửi inference.`;
+    await refresh();
+  }catch{status.textContent='Không kiểm tra được endpoint. Không có inference nào được gửi.';}
 }
 async function refresh(){
   const session=await getSession();
@@ -79,7 +101,7 @@ async function refresh(){
       const elapsed=physical?.wake_requested_at?` · khởi động đã chờ ${formatWaitElapsed(physical.wake_requested_at)}`:'';
       meta.textContent=`Runtime ${physical?.space_stage||'chưa xác minh'} · kiểm tra ${checked}${elapsed}${physical?.reason?` · ${physical.reason}`:''}`;card.append(meta);
       const models=document.createElement('ul');
-      for(const [id,backend] of members){const item=document.createElement('li');item.textContent=`${MODEL_REGISTRY[id].shortName}: ${backendStatusLabel(backend?.status,backend?.reason)} · endpoint ${backend?.model_status||backend?.status||'NOT_VERIFIED'}`;models.append(item);}
+      for(const [id,backend] of members){const item=document.createElement('li');item.append(document.createTextNode(`${MODEL_REGISTRY[id].shortName}: ${backendStatusLabel(backend?.status,backend?.reason)} · endpoint ${backend?.model_status||backend?.status||'NOT_VERIFIED'}`));if(physical?.space_status==='Running'&&backend?.status==='NOT_VERIFIED'){const check=document.createElement('button');check.type='button';check.className='platform-button';check.textContent='Kiểm tra readiness';check.addEventListener('click',()=>void verifyReadiness(id));item.append(document.createElement('br'),check);}models.append(item);}
       card.append(models);
       if(physical?.space_status==='Sleeping'){
         const wakeId=spaceId==='v04'?'s3-v04-4b':'s3-extended-4b';
@@ -88,7 +110,9 @@ async function refresh(){
       }
       if(physical?.space_status==='Paused'){
         const link=document.createElement('a');link.className='platform-button';link.href=`https://huggingface.co/spaces/ptlocnguyen/${spaceId==='v04'?'s3-qlora-v04-demo':'s3-qlora-v04-extended-demo'}/settings`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở Space settings (chủ sở hữu khởi động thủ công)';card.append(link);
+        if(data.deployment?.space_restart_configured){const button=document.createElement('button');button.type='button';button.className='platform-button';button.textContent='Restart Space qua quyền Admin';button.addEventListener('click',()=>void restartSpace(spaceId==='v04'?'s3-v04-4b':'s3-extended-4b'));card.append(button);}
       }
+      if(physical?.space_status==='Error'&&data.deployment?.space_restart_configured){const button=document.createElement('button');button.type='button';button.className='platform-button';button.textContent='Restart Space qua quyền Admin';button.addEventListener('click',()=>void restartSpace(spaceId==='v04'?'s3-v04-4b':'s3-extended-4b'));card.append(button);}
       list.append(card);
     }
     const deployment=byId('adminDeployment');deployment.replaceChildren();

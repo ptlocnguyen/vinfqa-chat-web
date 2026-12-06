@@ -9,7 +9,7 @@
   <meta name="description" content="Research Workspace cho so sánh có kiểm soát trên infographic tổng hợp." />
   <title>Lab · VietInfographicQA</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./assets/styles.css?v=20261206-1" />
+  <link rel="stylesheet" href="./assets/styles.css?v=20261206-2" />
   <link rel="stylesheet" href="./assets/research.css?v=20261205-1" />
 </head>
 <body class="research-page">
@@ -22,7 +22,7 @@
     <section class="research-intro"><div><h1>Lab</h1><p>So sánh từng lượt suy luận trên cùng bộ ảnh. Không gửi tự động.</p></div><div class="research-toolbar"><details id="researchHelp"><summary aria-label="Giới hạn nghiên cứu">Thông tin</summary><div class="research-menu-panel"><p>Chỉ dùng ảnh tổng hợp hoặc ảnh phù hợp; không dùng tập TEST. Kết quả và đánh giá do bạn kiểm tra, không phải benchmark. SSRC v04 32 và Extended 64/128 dùng backend khác nhau.</p></div></details><details id="researchExportMenu"><summary id="researchExportButton">Xuất</summary><div class="research-menu-panel"><button id="exportResearchJson" type="button">JSON</button><button id="exportResearchCsv" type="button">CSV</button><button id="exportResearchMarkdown" type="button">Markdown</button></div></details></div></section>
     <p class="research-session-warning">Phiên Research chỉ giữ trong tab, không lưu vào Supabase. Hãy xuất kết quả trước khi rời trang.</p>
     <div id="researchNotice" class="research-notice" role="status" hidden></div>
-    <div id="researchBackendHint" class="research-backend-hint" hidden role="status"><span>Backend đang ngủ. Đánh thức trước khi gửi lượt thử.</span><button id="researchBackendWake" type="button">Đánh thức backend</button></div>
+    <div id="researchBackendHint" class="research-backend-hint" hidden role="status"><span>Backend đang ngủ. Đánh thức trước khi gửi lượt thử.</span><button id="researchBackendVerify" type="button" hidden>Kiểm tra endpoint</button><button id="researchBackendWake" type="button">Đánh thức backend</button></div>
     <div class="research-grid">
       <section class="research-panel research-inputs" aria-labelledby="researchInputTitle">
         <div class="research-section-head"><div><h2 id="researchInputTitle">Bộ ảnh</h2></div><span id="imageCount" class="research-count">0 ảnh</span></div>
@@ -50,9 +50,9 @@
   <dialog id="researchImageViewer" class="research-image-viewer"><div><strong id="researchImageTitle">Ảnh infographic</strong><button id="researchCloseViewer" type="button" aria-label="Đóng ảnh lớn">✕</button></div><img id="researchImageLarge" alt="Infographic phóng lớn" /></dialog>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="./config.js?v=20261122-4"></script>
-  <script type="module" src="./assets/research.js?v=20261206-1"></script>
+  <script type="module" src="./assets/research.js?v=20261206-2"></script>
   <script src="./assets/quota.js?v=20261127-4"></script>
-  <link rel="stylesheet" href="./assets/platform.css?v=20261206-1" />
+  <link rel="stylesheet" href="./assets/platform.css?v=20261206-2" />
   <script src="./assets/platform-nav.js" defer></script>
 </body>
 </html>

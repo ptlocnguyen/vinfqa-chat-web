@@ -1479,3 +1479,5 @@ body.sidebar-resizing { cursor: col-resize; user-select: none; }
   .topbar-actions #themeToggle { width: 36px; height: 36px; flex-basis: 36px; }
   .composer-footnote { display: block; padding-inline: 6px; font-size: 11px; }
 }
+.backend-composer-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.backend-composer-warning > span { flex: 1 1 260px; }

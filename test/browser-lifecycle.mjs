@@ -21,7 +21,7 @@ try{
   const context=await browser.newContext({viewport:{width:1365,height:800}});
   await context.addInitScript(()=>{window.turnstile={render:(el,options)=>{window.__mockWidget=options;el.textContent='Turnstile mock';return 'mock';},reset:()=>{},remove:()=>{}};});
   await context.route('https://challenges.cloudflare.com/**',route=>route.abort());
-  let backendState='Sleeping',wakeCalls=0,inferenceCalls=0;
+  let backendState='Sleeping',wakeCalls=0,inferenceCalls=0,readinessChecks=0;
   await context.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',route=>{
     const url=new URL(route.request().url());
     if(url.pathname==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ready',capabilities:{max_new_tokens:[32,64,128],extended_demo:true,models:[
@@ -29,7 +29,12 @@ try{
       {model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},
       {model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
     ]}})});
-    if(url.pathname==='/backend-status')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:url.searchParams.get('model_id'),backend:{status:backendState,checked_at:new Date().toISOString()}})});
+    if(url.pathname==='/backend-status'){
+      if(url.searchParams.get('verify')==='1'){readinessChecks++;backendState='Ready';}
+      const backend=backendState==='Running'?{status:'NOT_VERIFIED',reason:'model_endpoint_not_checked',space_status:'Running',checked_at:new Date().toISOString()}
+        :{status:backendState,checked_at:new Date().toISOString()};
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({model_id:url.searchParams.get('model_id'),backend})});
+    }
     if(url.pathname==='/quota')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'available',remaining_seconds:290,base_seconds:300})});
     if(url.pathname==='/backend/wake'){
       wakeCalls++;assert.equal(route.request().method(),'POST');
@@ -58,7 +63,9 @@ try{
   assert.equal(await chat.locator('#imageChip img').count(),1);
   assert.equal(await chat.locator('#sendButton').isDisabled(),true);
   assert.equal(wakeCalls,1);assert.equal(inferenceCalls,0);
-  backendState='Ready';await chat.reload();await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
+  backendState='Running';await chat.reload();await chat.locator('#backendVerify').waitFor({state:'visible'});
+  await chat.locator('#backendVerify').click();await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
+  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
   chat.on('dialog',dialog=>dialog.accept());
   await chat.locator('.model-menu > summary').click();
   await chat.getByRole('button',{name:/Extended 4B/}).click();
@@ -77,6 +84,10 @@ try{
   assert.equal(await lab.locator('.research-trial textarea').first().inputValue(),question);
   assert.equal(await lab.locator('.research-image').count(),1);
   assert.equal(wakeCalls,2);assert.equal(inferenceCalls,0);
+  backendState='Running';await lab.reload();await lab.locator('#sampleDisclosure summary').click();await lab.locator('[data-scenario="chart-a-feb"]').click();
+  await lab.locator('#researchBackendVerify').waitFor({state:'visible'});await lab.locator('#researchBackendVerify').click();
+  await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.dataset.state==='ready');
+  assert.equal(readinessChecks,2);assert.equal(inferenceCalls,0);
   assert.deepEqual(errors,[]);
   console.log('Lifecycle browser mock PASS: Chat and Lab wake once, keep drafts/images, send no inference.');
 }finally{await browser?.close();server.close();}

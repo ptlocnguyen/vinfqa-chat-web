@@ -9,6 +9,8 @@ export function canSubmitForBackendVerification(status,details){
   return status==='Ready'||(status==='NOT_VERIFIED'&&details?.reason==='model_endpoint_not_checked'&&details?.space_status==='Running');
 }
 export function backendStatusLabel(status,reason){
+  if(status==='WakeRequested'&&reason==='wake_response_unverified')return 'Đang theo dõi sau phản hồi đánh thức chưa rõ';
+  if(status==='WakeRequested'&&reason==='wake_request_failed')return 'Đang theo dõi sau khi không nhận được phản hồi đánh thức';
   if(status==='Unavailable'&&reason==='startup_timeout')return 'Khởi động quá thời gian chờ';
   if(status==='Unavailable'&&reason==='space_paused')return 'Space đang Pause';
   return ({Sleeping:'Đang ngủ',WakeRequested:'Đã yêu cầu đánh thức',Starting:'Đang khởi động',Ready:'Sẵn sàng',Unavailable:'Không khả dụng',NOT_VERIFIED:'Chưa xác minh'})[status]||'Chưa xác minh';

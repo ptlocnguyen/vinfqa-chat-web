@@ -6,8 +6,9 @@ export async function gatewayJson(apiBase,path,timeoutMs=12000){
   return {response,data};
 }
 
-export async function backendStatus(apiBase,modelId,timeoutMs=12000){
-  const {response,data}=await gatewayJson(apiBase,`/backend-status?model_id=${encodeURIComponent(modelId)}`,timeoutMs);
+export async function backendStatus(apiBase,modelId,timeoutMs=12000,{verifyEndpoint=false}={}){
+  const verify=verifyEndpoint?'&verify=1':'';
+  const {response,data}=await gatewayJson(apiBase,`/backend-status?model_id=${encodeURIComponent(modelId)}${verify}`,timeoutMs);
   if(!response.ok||data?.model_id!==modelId)throw Error('BACKEND_STATUS_CONTRACT');
   return data;
 }

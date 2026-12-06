@@ -3,8 +3,8 @@ import {disambiguateNames,imageSha256} from './image-items.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs';
 import {TURNSTILE_LOAD_TIMEOUT_MS,turnstileErrorText,turnstileWidgetOptions} from './turnstile-contract.mjs';
-import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs?v=20261206-1';
-import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-1';
+import {gatewayJson,backendStatus,wakeBackend} from './platform-api.mjs?v=20261206-2';
+import {backendStatusLabel,canSubmitForBackendVerification,formatWaitElapsed,isBackendWaiting,nextStartupPollMs} from './platform-lifecycle.mjs?v=20261206-2';
 import {parseResearchArchive,summarizeResearchArchive} from './research-archive.mjs';
 
 const cfg=window.VINFQA_PUBLIC_CONFIG||{};
@@ -27,6 +27,7 @@ function updateResearchBackendHint(status,details={}){
 }
 function renderResearchBackendHint(status,details={}){
   const hint=$('#researchBackendHint');const button=$('#researchBackendWake');
+  const verifyButton=$('#researchBackendVerify');
   hint.hidden=status==='Ready';
   const checked=typeof details.checked_at==='string'&&!Number.isNaN(Date.parse(details.checked_at))
     ?` · kiểm tra ${new Date(details.checked_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}`:'';
@@ -34,16 +35,19 @@ function renderResearchBackendHint(status,details={}){
   const wait=elapsed?` Đã chờ ${elapsed}; chưa có ETA.`:'';
   const text=hint.querySelector('span');
   text.textContent=status==='Sleeping'?'Space đang ngủ. Đánh thức trước khi gửi lượt thử.'
+    :status==='WakeRequested'&&['wake_response_unverified','wake_request_failed'].includes(details.reason)?`Phản hồi yêu cầu đánh thức chưa xác định; Gateway tiếp tục theo dõi runtime, chưa gửi inference.${wait}`
     :status==='WakeRequested'?`Đã yêu cầu đánh thức; đang xác minh Space.${wait}`
     :status==='Starting'?`Space đang khởi động${details.space_stage?` (${details.space_stage})`:''}; lượt thử chưa được gửi.${wait}`
     :status==='Unavailable'&&details.reason==='startup_timeout'?'Khởi động quá thời gian chờ. Kiểm tra Space rồi thử lại thủ công.'
     :status==='Unavailable'&&details.reason==='space_paused'?'Space đang Pause; chỉ chủ sở hữu có thể tiếp tục runtime.'
+    :status==='Unavailable'&&details.reason?.startsWith('wake_')?`Chưa xác nhận được việc đánh thức.${details.wake_retry_at?` Có thể thử lại sau ${new Date(details.wake_retry_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}.`:Number.isFinite(details.wake_retry_after_ms)?` Có thể thử lại sau khoảng ${Math.ceil(details.wake_retry_after_ms/1000)} giây.`:''} Lượt thử chưa được gửi.`
     :status==='Unavailable'?'Backend không khả dụng. Kiểm tra lại sau; lượt thử chưa được gửi.'
-    :status==='NOT_VERIFIED'&&details.reason==='model_endpoint_not_checked'&&details.space_status==='Running'?'Space đang chạy. Endpoint sẽ được kiểm tra khi bạn gửi lượt thử; chưa sẵn sàng thì Gateway sẽ từ chối trước inference.'
+    :status==='NOT_VERIFIED'&&details.space_status==='Running'?'Space đang chạy nhưng endpoint model chưa được xác minh. Có thể kiểm tra readiness mà chưa gửi inference.'
     :'Chưa xác minh được backend. Gateway sẽ từ chối trước inference nếu endpoint chưa sẵn sàng.';
   text.textContent+=checked;
   const retryable=status==='Sleeping'||(status==='Unavailable'&&['startup_timeout','wake_response_unverified','wake_request_failed','wake_redirect_unverified','wake_http_rejected','wake_cooldown'].includes(details.reason));
   button.hidden=!retryable;button.textContent=status==='Sleeping'?'Đánh thức backend':'Thử lại';
+  verifyButton.hidden=!(status==='NOT_VERIFIED'&&details.space_status==='Running');
   const retryMs=Number.isFinite(details.wake_retry_after_ms)?Math.max(0,details.wake_retry_after_ms):0;
   button.disabled=retryMs>0;button.title=retryMs?`Thử lại sau khoảng ${Math.ceil(retryMs/1000)} giây`:'';
   clearTimeout(state.backendWakeRetryTimer);
@@ -51,14 +55,14 @@ function renderResearchBackendHint(status,details={}){
     if(button.isConnected&&button.hidden===false){button.disabled=false;button.title='';}
   },retryMs);
 }
-async function checkBackendStatus(modelId,force=false){
+async function checkBackendStatus(modelId,force=false,verifyEndpoint=false){
   if(!modelId||!configured){state.backendModelId=null;state.backendEpoch++;updateResearchBackendHint('NOT_VERIFIED');refs.backend.textContent='Backend: chưa xác minh';refs.backend.dataset.state='unknown';return;}
   if(!force&&state.backendModelId===modelId)return;
   if(state.backendModelId!==modelId){clearTimeout(state.backendTimer);state.startupPolls=0;state.backendState='NOT_VERIFIED';}
   state.backendModelId=modelId;const epoch=++state.backendEpoch;
   refs.backend.textContent='Backend: đang kiểm tra';refs.backend.dataset.state='unknown';
   try{
-    const data=await backendStatus(apiBase,modelId);
+    const data=await backendStatus(apiBase,modelId,12000,{verifyEndpoint});
     if(epoch!==state.backendEpoch)return;
     const status=['Ready','WakeRequested','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
     updateResearchBackendHint(status,data.backend||{});
@@ -81,7 +85,7 @@ async function wakeSelectedBackend(){
     const backend=await wakeBackend(apiBase,modelId,token);
     note(`${backendStatusLabel(backend.status,backend.reason)}. Bộ ảnh và các lượt thử được giữ nguyên; không tự gửi inference.`);
     await checkBackendStatus(modelId,true);
-  }catch{note('Chưa xác minh được yêu cầu đánh thức. Bộ ảnh và câu hỏi được giữ nguyên; không tự gửi lại.','error');await checkBackendStatus(modelId,true);}
+  }catch{await checkBackendStatus(modelId,true);}
   finally{state.wakeBusy=false;renderResearchBackendHint(state.backendState,backendDisplayDetails);}
 }
 
@@ -390,6 +394,12 @@ $('#addTrialButton').addEventListener('click',event=>{if(event.currentTarget.get
 for(const id of ['addVariant','addModel','addToken','exportResearchJson','exportResearchCsv','exportResearchMarkdown'])$('#'+id).addEventListener('click',()=>closeResearchMenus());
 $('#researchBackendRefresh').onclick=()=>void checkBackendStatus((state.trials.find(item=>item.id===state.activeTrialId)||state.trials.at(-1))?.modelId,true);
 $('#researchBackendWake').onclick=()=>void wakeSelectedBackend();
+$('#researchBackendVerify').onclick=async()=>{
+  const modelId=state.backendModelId;if(!modelId||state.busy)return;
+  const button=$('#researchBackendVerify');button.disabled=true;button.textContent='Đang kiểm tra…';
+  try{await checkBackendStatus(modelId,true,true);}
+  finally{button.disabled=false;button.textContent='Kiểm tra endpoint';}
+};
 $('#researchAttach').onclick=()=>refs.files.click();refs.files.onchange=()=>void useUploadedFiles(refs.files.files);
 refs.drop.addEventListener('dragover',event=>{event.preventDefault();refs.drop.classList.add('drag-over');});
 refs.drop.addEventListener('dragleave',()=>refs.drop.classList.remove('drag-over'));
