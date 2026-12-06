@@ -930,7 +930,7 @@ function setServiceState(ready, label) {
   const menu=document.querySelector('.system-menu');
   if(menu){menu.dataset.gateway=ready?'ready':'unavailable';if(!ready)menu.dataset.state='unavailable';}
 }
-const BACKEND_STATUS_LABELS=Object.freeze({Sleeping:'Backend đang ngủ',WakeRequested:'Đã yêu cầu đánh thức',Starting:'Backend đang khởi động',Ready:'Backend sẵn sàng',Unavailable:'Backend không khả dụng',NOT_VERIFIED:'Backend chưa xác minh'});
+const BACKEND_STATUS_LABELS=Object.freeze({Sleeping:'Backend đang ngủ',WakeRequested:'Đã yêu cầu đánh thức',Starting:'Backend đang khởi động',Ready:'Backend sẵn sàng',CONFIG_MISMATCH:'Cấu hình model chưa đồng bộ',Unavailable:'Backend không khả dụng',NOT_VERIFIED:'Backend chưa xác minh'});
 let backendWaitClock=null;
 function backendWarningText(status,details=state.backendDetails){
   const elapsed=details?.wake_requested_at?formatWaitElapsed(details.wake_requested_at):'';
@@ -943,6 +943,7 @@ function backendWarningText(status,details=state.backendDetails){
   if(status==='Unavailable'&&details?.reason==='space_paused')return 'Space đang Pause. Chỉ chủ sở hữu có thể khởi động lại từ Hugging Face; mở mục Admin để xem thao tác.';
   if(status==='Unavailable'&&details?.reason?.startsWith('wake_')){const retryAt=details?.wake_retry_at?new Date(details.wake_retry_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';const retry=retryAt?` Có thể thử lại sau ${retryAt}.`:Number.isFinite(details?.wake_retry_after_ms)?` Có thể thử lại sau khoảng ${Math.ceil(details.wake_retry_after_ms/1000)} giây.`:'';return `Chưa xác nhận được việc đánh thức Space.${retry}${details?.wake_http_status?` HTTP ${details.wake_http_status}.`:''}`;}
   if(status==='Unavailable')return 'Backend không khả dụng. Xem thời điểm kiểm tra và mã trạng thái trong menu hệ thống.';
+  if(status==='CONFIG_MISMATCH')return 'Cấu hình model trên Gateway và Space chưa đồng bộ. Câu hỏi và ảnh vẫn được giữ; chưa có inference nào được gửi.';
   if(status==='NOT_VERIFIED'&&details?.space_status==='Running')return 'Space đang chạy nhưng endpoint model chưa được xác minh. Kiểm tra endpoint trước khi gửi; chưa có inference nào được gọi.';
   if(status==='NOT_VERIFIED')return 'Chưa xác minh được trạng thái backend; Gateway sẽ fail closed nếu endpoint chưa sẵn sàng.';
   return '';

@@ -64,7 +64,7 @@ async function checkBackendStatus(modelId,force=false,verifyEndpoint=false){
   try{
     const data=await backendStatus(apiBase,modelId,12000,{verifyEndpoint});
     if(epoch!==state.backendEpoch)return;
-    const status=['Ready','WakeRequested','Starting','Sleeping','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
+    const status=['Ready','WakeRequested','Starting','Sleeping','CONFIG_MISMATCH','Unavailable'].includes(data.backend?.status)?data.backend.status:'NOT_VERIFIED';
     updateResearchBackendHint(status,data.backend||{});
     refs.backend.textContent=`Backend ${MODEL_REGISTRY[modelId]?.shortName||modelId}: ${backendStatusLabel(status,data.backend?.reason)}`;
     refs.backend.dataset.state=status.toLowerCase();
