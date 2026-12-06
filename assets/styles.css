@@ -1203,6 +1203,11 @@ details[open] > .disclosure-trigger > .lucide-icon:last-child { transform: rotat
 .quota-menu[data-state="unavailable"] > summary::before { content: '•'; color: var(--warning); }
 .system-menu[open] > :not(summary),.account-menu[open] > :not(summary) { display: grid; gap: 8px; }
 .system-menu[open] .service-status,.system-menu[open] .backend-lifecycle-status { min-height: 34px; margin: 0; font-size: 12px; white-space: normal; }
+.system-menu .system-check-button { justify-self: start; min-height: 34px; padding: 6px 11px; border: 1px solid var(--stroke-strong); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.system-menu .system-check-button:hover,.system-menu .system-check-button:focus-visible { border-color: var(--accent); }
+.system-menu .system-check-button:disabled { cursor: wait; opacity: .65; }
+.system-menu .system-check-result { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.system-menu .system-check-result[hidden] { display: none; }
 .account-menu .disclosure-trigger { font-size: 12px; }
 .account-menu[open] a,.account-menu[open] button { display: flex; min-height: 38px; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--stroke); border-radius: 9px; background: var(--surface); color: var(--text); text-decoration: none; }
 .model-menu { position: relative; width: fit-content; }

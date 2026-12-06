@@ -67,7 +67,15 @@ try{
   await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.textContent.includes('kiểm tra'));
   assert.equal(await chat.locator('#backendComposerWarning').isHidden(),true);
   assert.equal(await chat.locator('#backendVerify').count(),0);
-  assert.equal(readinessChecks,0);assert.equal(inferenceCalls,0);
+  await chat.locator('.system-menu > summary').click();
+  await chat.getByRole('button',{name:'Kiểm tra endpoint'}).click();
+  await chat.waitForFunction(()=>document.querySelector('#backendLifecycleStatus')?.dataset.state==='ready');
+  assert.match(await chat.locator('#backendStatusCheckResult').innerText(),/Không gửi inference/);
+  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
+  await chat.setViewportSize({width:390,height:844});
+  const statusButton=await chat.locator('#backendStatusCheck').boundingBox();
+  assert.ok(statusButton&&statusButton.x>=0&&statusButton.x+statusButton.width<=390,'Status check stays visible on mobile');
+  await chat.setViewportSize({width:1365,height:800});
   chat.on('dialog',dialog=>dialog.accept());
   await chat.locator('.model-menu > summary').click();
   await chat.getByRole('button',{name:/Extended 4B/}).click();
@@ -90,7 +98,7 @@ try{
   await lab.waitForFunction(()=>document.querySelector('#researchBackend')?.textContent.includes('Chưa xác minh'));
   assert.equal(await lab.locator('#researchBackendHint').isHidden(),true);
   assert.equal(await lab.locator('#researchBackendVerify').count(),0);
-  assert.equal(readinessChecks,0);assert.equal(inferenceCalls,0);
+  assert.equal(readinessChecks,1);assert.equal(inferenceCalls,0);
   assert.deepEqual(errors,[]);
   console.log('Lifecycle browser mock PASS: Chat and Lab wake once, keep drafts/images, send no inference.');
 }finally{await browser?.close();server.close();}

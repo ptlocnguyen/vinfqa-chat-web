@@ -79,6 +79,13 @@ function setupProgressiveDisclosure(){
   const status=makeMenu('system-menu','Trạng thái',topbar,document.querySelector('.topbar-actions'));
   status.summary.prepend(htmlElement('i','status-dot'));
   status.panel.append(refs.status,refs.backendLifecycleStatus);
+  const statusCheck=htmlElement('button','system-check-button','Kiểm tra lại backend');
+  statusCheck.id='backendStatusCheck';statusCheck.type='button';
+  statusCheck.addEventListener('click',()=>void checkBackendFromMenu());
+  const statusCheckResult=htmlElement('small','system-check-result');
+  statusCheckResult.id='backendStatusCheckResult';statusCheckResult.hidden=true;
+  statusCheckResult.setAttribute('role','status');
+  status.panel.append(statusCheck,statusCheckResult);
   refs.backendLifecycleStatus.classList.add('system-backend-status');
   const actions=document.querySelector('.topbar-actions');
   const account=makeMenu('account-menu','Tài khoản',actions,null);
@@ -961,9 +968,12 @@ function setBackendLifecycleStatus(status,checkedAt,details=null) {
   if(menu)menu.dataset.state=known==='Ready'&&state.serviceReady?'ready':isBackendWaiting(known)||known==='Sleeping'?'starting':known==='Unavailable'||!state.serviceReady?'unavailable':'unknown';
   const checked=typeof checkedAt==='string'&&!Number.isNaN(Date.parse(checkedAt))?` · kiểm tra ${new Date(checkedAt).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}`:'';
   refs.backendLifecycleStatus.lastElementChild.textContent=' '+backendStatusLabel(known,details?.reason)+checked;
+  const statusCheck=$('#backendStatusCheck');
+  if(statusCheck)statusCheck.textContent=known==='NOT_VERIFIED'&&details?.space_status==='Running'?'Kiểm tra endpoint':'Kiểm tra lại backend';
+  const statusCheckResult=$('#backendStatusCheckResult');if(statusCheckResult)statusCheckResult.hidden=true;
   const warning=document.querySelector('#backendComposerWarning');
   if(warning){
-    warning.hidden=known==='Ready'||(known==='NOT_VERIFIED'&&details?.reason==='model_endpoint_not_checked'&&details?.space_status==='Running');
+    warning.hidden=known==='Ready'||(known==='NOT_VERIFIED'&&details?.space_status==='Running'&&['model_endpoint_not_checked','readiness_check_failed'].includes(details?.reason));
     const wakeButton=$('#backendWake');
     const retryable=known==='Sleeping'||(known==='Unavailable'&&['startup_timeout','wake_response_unverified','wake_request_failed','wake_redirect_unverified','wake_http_rejected','wake_cooldown'].includes(details?.reason));
     wakeButton.hidden=!retryable;
@@ -982,6 +992,26 @@ function setBackendLifecycleStatus(status,checkedAt,details=null) {
   updateSendState();
 }
 let backendWakeBusy=false;
+let backendCheckBusy=false;
+async function checkBackendFromMenu(){
+  if(backendCheckBusy||state.busy||!state.configured)return;
+  const modelId=currentModel()?.model_id;if(!modelId)return;
+  const button=$('#backendStatusCheck');const result=$('#backendStatusCheckResult');
+  const verifyEndpoint=state.backendState==='NOT_VERIFIED'&&state.backendDetails?.space_status==='Running';
+  backendCheckBusy=true;button.disabled=true;button.textContent='Đang kiểm tra…';
+  result.hidden=false;result.textContent='Đang kiểm tra model đang chọn; không gửi inference.';
+  try{
+    const data=await backendStatus(cfg.API_BASE_URL,modelId,BACKEND_STATUS_TIMEOUT_MS,{verifyEndpoint});
+    if(currentModel()?.model_id!==modelId){result.textContent='Đã chuyển model; hãy kiểm tra lại trạng thái model mới.';return;}
+    setBackendLifecycleStatus(data.backend?.status,data.backend?.checked_at,data.backend);
+    result.hidden=false;result.textContent=`${backendStatusLabel(data.backend?.status,data.backend?.reason)}. Không gửi inference.`;
+  }catch{
+    if(currentModel()?.model_id===modelId){
+      setBackendLifecycleStatus('NOT_VERIFIED',new Date().toISOString(),{reason:'readiness_check_failed',space_status:state.backendDetails?.space_status});
+      result.hidden=false;result.textContent='Chưa kiểm tra được backend. Thử lại sau; không gửi inference.';
+    }
+  }finally{backendCheckBusy=false;button.disabled=false;button.textContent=state.backendState==='NOT_VERIFIED'&&state.backendDetails?.space_status==='Running'?'Kiểm tra endpoint':'Kiểm tra lại backend';}
+}
 $('#backendWake').onclick=async()=>{
   if(backendWakeBusy||state.busy)return;
   if(!state.turnstileToken){showError('Xác minh Turnstile để đánh thức backend. Sau đó cần xác minh mới trước khi gửi câu hỏi.');refs.verifyTrigger.click();return;}
