@@ -1297,6 +1297,8 @@ details[open] > .disclosure-trigger > .lucide-icon:last-child { transform: rotat
 /* Release UX: menus use the browser top layer where available. */
 .composer { overflow: visible; }
 .composer-bottom { display: flex; flex-wrap: nowrap; gap: 8px; }
+.composer-validation { margin: 0 0 8px; color: var(--warning); font-size: 12px; line-height: 1.4; }
+.composer-validation[hidden] { display: none; }
 .left-tools { flex: 1 1 auto; gap: 8px; }
 .attachment-menu { order: -1; }
 .attachment-menu > summary { min-width: 38px; justify-content: center; font-size: 21px; line-height: 1; }

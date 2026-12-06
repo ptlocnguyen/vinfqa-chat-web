@@ -195,7 +195,22 @@ try{
   await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(2).click();
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
   await page.locator('.selected-image-card').nth(3).waitFor();assert.equal(await page.locator('.selected-image-card').count(),4);
-  await page.locator('#questionInput').fill('Câu hỏi bốn ảnh');await verifyMock();
+  for(let i=0;i<3;i++)await page.locator('.selected-image-card .remove-image').last().click();
+  await page.locator('#questionInput').fill('Ảnh nào chứa thông tin cần tìm?');
+  await page.evaluate(()=>window.__qaTurnstile.callback('LOCAL_MOCK_ONLY'));
+  assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'verified');
+  assert.match(await page.locator('#composerValidation').innerText(),/M7.*2–4 ảnh.*thêm 1 ảnh/);
+  assert.equal(await page.locator('#sendButton').isEnabled(),true);
+  const beforeIncomplete=requests.length;
+  await page.locator('#sendButton').click();
+  assert.equal(requests.length,beforeIncomplete,'One M7 image must not call inference');
+  assert.match(await page.locator('#errorNotice').innerText(),/thêm 1 ảnh/);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
+  await page.locator('.selected-image-card').nth(3).waitFor();
+  assert.equal(await page.locator('#composerValidation').isHidden(),true);
+  const m7Response=page.waitForResponse(item=>new URL(item.url()).pathname==='/infer-multi');
+  await page.locator('#sendButton').click();await m7Response;
   assert.deepEqual(requests.at(-1),{path:'/infer-multi',modelId:'m7-7b-nb136',token:96});
   await page.locator('#openSidebar').click();
   const collapsedGap=await page.evaluate(()=>document.querySelector('.chat-item').getBoundingClientRect().top-document.querySelector('#newChat').getBoundingClientRect().bottom);
@@ -209,7 +224,7 @@ try{
   assert.match(await page.locator('#imageViewerMeta').innerText(),/Ảnh 3/);
   await page.locator('#closeImageViewer').click();
   await page.locator('#questionInput').focus();await page.keyboard.press('ArrowUp');
-  assert.equal(await page.locator('#questionInput').inputValue(),'Câu hỏi bốn ảnh');
+  assert.equal(await page.locator('#questionInput').inputValue(),'Ảnh nào chứa thông tin cần tìm?');
   await page.keyboard.press('ArrowDown');assert.equal(await page.locator('#questionInput').inputValue(),'');
   for(let i=0;i<16;i++){
     await page.locator('#questionInput').fill(i===15?'QA_LONG câu hỏi dài '+('nội dung '.repeat(70)):`QA message ${i}`);

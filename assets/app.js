@@ -44,7 +44,7 @@ const refs = {
   sampleButton: $('#loadSampleImages'),
   imageViewer: $('#imageViewer'), imageViewerContent: $('#imageViewerContent'), imageViewerMeta: $('#imageViewerMeta'),
   tokenInputs: [...document.querySelectorAll('input[name="max_new_tokens"]')],
-  tokenStatus: $('#tokenCapabilityStatus'), composerFootnote: $('#composerFootnote'),
+  tokenStatus: $('#tokenCapabilityStatus'), composerFootnote: $('#composerFootnote'), composerValidation:$('#composerValidation'),
   modelSelector:$('#modelSelector'),modelStatus:$('#modelCapabilityStatus'),tokenSelector:$('#tokenSelector'),
   activeModelTitle:$('#activeModelTitle'),activeModelVersion:$('#activeModelVersion'),
   backendLifecycleStatus:$('#backendLifecycleStatus'),
@@ -688,13 +688,22 @@ function syncImageChip() {
     actions.append(remove);card.append(preview,copy,actions);refs.imageChip.append(card);
   });
 }
+function imageCountGuidance(model,count){
+  if(!model)return '';
+  if(count<model.image_min)return `${model.label} cần ${model.image_min}–${model.image_max} ảnh. Hãy thêm ${model.image_min-count} ảnh để gửi.`;
+  if(count>model.image_max)return `${model.label} nhận tối đa ${model.image_max} ảnh. Hãy bỏ bớt ảnh để gửi.`;
+  return '';
+}
 function updateSendState() {
   if(state.pendingSend&&!pendingSendMatches(state.pendingSend))state.pendingSend=null;
   const session = current();const images=imagesOf(session);const model=currentModel(); const unavailable = session.deletePending || session.modelUnverified || (sessionLocked(session) && !images.length);
   const tokenLimitSupported = Boolean(model?.enabled&&model.max_new_tokens.includes(selectedMaxNewTokens()));
   const imageCountReady=Boolean(model&&validateImageCount(model,images.length));
-  refs.send.disabled = state.busy || Boolean(state.pendingSend) || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !imageCountReady || !refs.question.value.trim();
-  refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : state.pendingSend ? 'Đang xác minh để gửi' : state.turnstileToken ? 'Gửi câu hỏi' : 'Xác minh rồi gửi câu hỏi';
+  const imageHint=imageCountReady?'':imageCountGuidance(model,images.length);
+  refs.composerValidation.hidden=!imageHint||(!images.length&&!refs.question.value.trim());
+  refs.composerValidation.textContent=refs.composerValidation.hidden?'':imageHint;
+  refs.send.disabled = state.busy || Boolean(state.pendingSend) || unavailable || !tokenLimitSupported || !state.configured || !state.serviceReady || !canSubmitForBackendVerification(state.backendState,state.backendDetails) || !refs.question.value.trim();
+  refs.send.title = !state.configured ? 'Chưa cấu hình Worker API và Turnstile' : state.pendingSend ? 'Đang xác minh để gửi' : imageHint || (state.turnstileToken ? 'Gửi câu hỏi' : 'Xác minh rồi gửi câu hỏi');
   refs.send.setAttribute('aria-label',refs.send.title);
   refs.question.disabled = state.busy || unavailable;
   refs.question.placeholder = session.deletePending?'Hội thoại đang chờ xóa; không thể gửi thêm':session.modelUnverified?'Model lịch sử chưa xác minh; chỉ có thể đọc':unavailable ? (session.imageRestoreExpected?'Chọn lại đúng bộ ảnh gốc để tiếp tục':'Phiên này không còn ảnh để tiếp tục') : (sessionLocked(session) ? 'Hỏi tiếp về infographic này…' : (model?.image_max>1?`Chọn ${model.image_min}–${model.image_max} ảnh rồi đặt câu hỏi…`:'Chọn một ảnh rồi đặt câu hỏi…'));
@@ -802,8 +811,9 @@ function openVerification(){
 }
 function submitOrVerify(){
   if(state.pendingSend||refs.send.disabled)return;
-  if(state.turnstileToken){void send();return;}
   const session=current();const model=currentModel();
+  if(!validateImageCount(model,imagesOf(session).length)){showError(imageCountGuidance(model,imagesOf(session).length));return;}
+  if(state.turnstileToken){void send();return;}
   state.pendingSend={sessionId:state.active,modelId:model.model_id,question:refs.question.value.trim(),
     maxNewTokens:selectedMaxNewTokens(),imageIds:imagesOf(session).map(item=>item.id)};
   updateSendState();openVerification();
