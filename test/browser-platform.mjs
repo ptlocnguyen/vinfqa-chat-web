@@ -51,6 +51,8 @@ try{
   }
   const v04Card=page.locator('#modelCards article').filter({has:page.getByRole('heading',{name:'SSRC v04',exact:true})});
   assert.match(await v04Card.locator('small').innerText(),/Một ảnh cố định/);
+  assert.equal(await page.locator('.research-origin-new').evaluate(node=>getComputedStyle(node).color),'rgb(231, 188, 104)');
+  assert.equal(await page.locator('.research-origin-historical').evaluate(node=>getComputedStyle(node).color),'rgb(114, 207, 174)');
   assert.equal(await page.locator('.platform-sources a').count(),4);
   healthStatus='paused';await page.reload();
   await page.getByText('Gateway đang tạm dừng').waitFor();
