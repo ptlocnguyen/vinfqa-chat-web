@@ -27,7 +27,7 @@ try{
     if(url.pathname==='/health')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:'ready',capabilities:{max_new_tokens:[32,64,128],extended_demo:true,models:[
       {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},
       {model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},
-      {model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
+      {model_id:'m7-7b-nb136',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
     ]}})});
     if(url.pathname==='/backend-status'){
       if(url.searchParams.get('verify')==='1'){readinessChecks++;backendState='Ready';}

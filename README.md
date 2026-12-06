@@ -43,7 +43,7 @@ Luồng inference: trình duyệt gửi ảnh, câu hỏi, token Turnstile và J
 
 Trong một tab, người dùng chọn hoặc kéo-thả bộ ảnh một lần khi bắt đầu cuộc trò chuyện; các câu tiếp theo tự dùng lại đúng bộ ảnh và thứ tự đó. Ảnh bị khóa sau câu hỏi đầu tiên. Persistence v3 đã được áp dụng trên production theo mốc release candidate trước đó: người đăng nhập có thể lưu lịch sử M7; bộ ảnh riêng tư chỉ lưu khi chọn lưu. Khách vẫn giữ lịch sử trong tab. Lịch sử S3 một ảnh giữ hành vi tương thích.
 
-Bộ chọn độ dài mặc định 32 tokens. 32 đi tới SSRC v04; 64/128 đi tới Extended 4B; frontend không tự fallback sang model khác. M7 nhận 2–4 ảnh theo thứ tự; Combined/NB256 nhận 1–4 ảnh và dùng cố định 96 tokens. Kết quả Combined/NB256 chỉ giữ trong tab.
+Bộ chọn độ dài mặc định 32 tokens. 32 đi tới SSRC v04; 64/128 đi tới Extended 4B; frontend không tự fallback sang model khác. M7, Combined và NB256 nhận 1–4 ảnh theo thứ tự, dùng cố định 96 tokens. M7 một ảnh và Combined/NB256 chỉ giữ trong tab; M7 từ hai ảnh có thể đồng bộ theo Persistence v3.
 
 Tài khoản chỉ hoạt động khi `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` được cấu hình ở cả frontend và Worker. Mặc định session nằm trong `sessionStorage`; tùy chọn “Ghi nhớ thiết bị này” dùng `localStorage`. Mật khẩu được gửi thẳng tới Supabase Auth qua HTTPS, không đi qua Worker hoặc Hugging Face. Supabase RLS giới hạn lịch sử và ảnh riêng tư theo `auth.uid()`.
 
@@ -82,7 +82,7 @@ node --check .\assets\reset-password.js
 
 - Luồng 32 tokens → Space SSRC v04 bất biến, API `generate` với hợp đồng `[image, question]`.
 - Luồng 64/128 → Space Extended, API `generate` với `[image, question, max_new_tokens]`.
-- Luồng M7 → cùng Space Extended, API `generate_multi`, 2–4 ảnh có thứ tự, model `Qwen/Qwen2.5-VL-7B-Instruct` revision `cc594898137f460bfe9f0759e9844b3ce807cfb5` và adapter NB136.
+- Luồng M7 → cùng Space Extended, API `generate_multi`, 1–4 ảnh có thứ tự, model `Qwen/Qwen2.5-VL-7B-Instruct` revision `cc594898137f460bfe9f0759e9844b3ce807cfb5` và adapter NB136. Lượt một ảnh chỉ giữ trong tab cho đến khi schema lưu trữ được mở rộng riêng.
 - Artifact M7: private repo revision `a3c1de52625fb5ce6d810c8bccfecef6bb55c013`; adapter SHA-256 `78065f44555a6fbee907400c61fe6e6121ac31f70b5dc4468964634b103eb131`.
 - Ba production smoke test dùng ảnh tổng hợp nguyên gốc đều PASS: Extended@64 trả `20` (3/64 tokens); M7 hai ảnh trả `30` (3/96); M7 bốn ảnh trả `41` (3/96). Thời gian giao diện lần lượt khoảng 1,633; 1,267; 1,515 giây theo định dạng thập phân `vi-VN`. Quota HF ghi nhận giảm 291→279 giây trong chiến dịch.
 - Đây là kiểm tra routing/inference trên ví dụ tổng hợp, không phải đánh giá benchmark hay bằng chứng tăng chất lượng VQA. UI hiển thị model và số token; JSON provenance chi tiết vẫn thu gọn trong ảnh kiểm thử nên các trường ẩn chưa được đối chiếu độc lập. VRAM/RAM thực tế không được đo.

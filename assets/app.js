@@ -1,6 +1,6 @@
 import {accountLabel, authConfigured, fetchPrivateImage, getSession, signOut} from './supabase-auth.js';
 import {assistantModelLabel,DEFAULT_MAX_NEW_TOKENS,provenanceBranch,provenancePresentation, supportedTokenLimits as readSupportedTokenLimits} from './inference-mode.mjs?v=20261206-3';
-import {UI_MODEL_IDS,backendForUiChoice,expectedInferenceMode,MODEL_REGISTRY,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs?v=20261206-3';
+import {UI_MODEL_IDS,backendForUiChoice,expectedInferenceMode,MODEL_REGISTRY,modelForSession,uiModelCapabilities,validateImageCount} from './model-registry.mjs?v=20261207-1';
 import {conversationMarkdown,exportConversation,safeProvenance} from './conversation-export.mjs?v=20261206-3';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {disambiguateNames,imageSha256,moveItem,removeItem} from './image-items.mjs';
@@ -238,7 +238,8 @@ function updateStorageNotice(){
   const footnote=refs.composerFootnote;
   if(!footnote)return;
   const model=currentModel();const isM7=model?.model_id===UI_MODEL_IDS.M7;const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
-  const message=isCombined?'Các lượt Combined chỉ giữ trong tab; không đồng bộ hội thoại hoặc ảnh vào tài khoản.':!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; bộ ảnh được chọn lưu mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được chọn lưu riêng tư mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.';
+  const oneImageM7=isM7&&imagesOf(current()).length===1;
+  const message=isCombined?'Các lượt Combined chỉ giữ trong tab; không đồng bộ hội thoại hoặc ảnh vào tài khoản.':oneImageM7?'M7 một ảnh hiện chỉ giữ trong tab; chưa đồng bộ hội thoại hoặc ảnh vào tài khoản.':!state.authSession?'Lịch sử chỉ giữ trong tab; ảnh được gửi để suy luận nhưng không lưu vào tài khoản.':isM7?(state.persistenceV3Write?'Lịch sử M7 có thể đồng bộ; bộ ảnh được chọn lưu mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.':state.persistenceV3?'Lịch sử M7 đã lưu vẫn đọc được; lượt mới chỉ giữ trong tab.':'M7 chỉ giữ hội thoại trong tab, kể cả khi đã đăng nhập; ảnh được gửi để suy luận.'):'Lịch sử 4B có thể đồng bộ; ảnh được chọn lưu riêng tư mặc định khi đăng nhập, bạn có thể bỏ chọn trước khi gửi.';
   footnote.replaceChildren(document.createTextNode(message+' Không gửi dữ liệu cá nhân hoặc nhạy cảm.'));
   if(!state.authSession){footnote.append(' ');const link=htmlElement('a','','Đăng nhập');link.href='./login.html';footnote.append(link);}
 }
@@ -527,7 +528,7 @@ function syncModelControls() {
   refs.tokenSelector.classList.toggle('token-selector-disabled',refs.tokenSelector.disabled);
   const isExtended=model?.model_id===UI_MODEL_IDS.EXTENDED;
   refs.modelStatus.textContent=isM7
-    ? (model.enabled?'M7 NB136 · 2–4 ảnh · 96 tokens':'M7 đang bị khóa bởi Gateway')
+    ? (model.enabled?'M7 NB136 · 1–4 ảnh · 96 tokens':'M7 đang bị khóa bởi Gateway')
     :isCombined?(model.enabled?`${MODEL_REGISTRY[model.model_id].shortName} · 1–4 ảnh · 96 tokens · chỉ lưu trong tab`:'Model đang bị khóa bởi Gateway')
     :(isExtended?(model.enabled?'Extended 4B · 1 ảnh · 64/128 tokens':'Extended đang bị khóa bởi Gateway'):'SSRC v04 · 1 ảnh · 32 tokens');
   const dropTitle=refs.composer.querySelector('.drop-overlay strong');
@@ -670,7 +671,7 @@ function syncImageChip() {
   refs.inputHint.hidden = locked&&!restoring;
   refs.sessionLock.hidden = !locked || !exists;
   const model=currentModel();const isCombined=MODEL_REGISTRY[model?.model_id]?.endpoint==='/infer-combined';
-  refs.saveImageOption.hidden = !state.authSession || locked || !exists || isCombined || (model?.model_id===UI_MODEL_IDS.M7&&!state.persistenceV3Write);
+  refs.saveImageOption.hidden = !state.authSession || locked || !exists || isCombined || (model?.model_id===UI_MODEL_IDS.M7&&(!state.persistenceV3Write||images.length===1));
   if(model?.model_id===UI_MODEL_IDS.M7)refs.saveImageOption.title='Lưu riêng tư toàn bộ bộ ảnh M7 đã chọn theo đúng thứ tự.';
   const saveLabel=refs.saveImageOption.querySelector('span');
   if(saveLabel)saveLabel.textContent=model?.model_id===UI_MODEL_IDS.M7?'Lưu toàn bộ bộ ảnh vào tài khoản':'Lưu ảnh để tiếp tục sau';
@@ -763,7 +764,7 @@ function queueChooseFiles(files,options){
   state.imageQueue=job.catch(()=>{});return job;
 }
 function moveImage(id,to){const session=current();if(sessionLocked(session))return;state.imageOperation++;session.images=disambiguateNames(moveItem(imagesOf(session),id,to));syncImageChip();}
-function removeSelectedImage(id){const session=current();if(sessionLocked(session))return;state.imageOperation++;const images=imagesOf(session);const removed=images.find(item=>item.id===id);if(removed?.url)URL.revokeObjectURL(removed.url);session.images=disambiguateNames(removeItem(images,id));syncImageChip();updateSendState();}
+function removeSelectedImage(id){const session=current();if(sessionLocked(session))return;state.imageOperation++;const images=imagesOf(session);const removed=images.find(item=>item.id===id);if(removed?.url)URL.revokeObjectURL(removed.url);session.images=disambiguateNames(removeItem(images,id));syncImageChip();updateSendState();updateStorageNotice();}
 function resetChallenge() {
   state.turnstileToken = '';
   state.pendingSend=null;
@@ -845,7 +846,7 @@ async function send() {
   }
   if (isFirstTurn) session.imageSavePreference = Boolean(state.authSession && refs.saveImage.checked);
   const isCombined=MODEL_REGISTRY[model.model_id]?.endpoint==='/infer-combined';
-  const saveImageRequested = Boolean(!isCombined&&state.authSession && session.imageSavePreference && !session.imageStored &&
+  const saveImageRequested = Boolean(!isCombined&&!(model.model_id===UI_MODEL_IDS.M7&&images.length===1)&&state.authSession && session.imageSavePreference && !session.imageStored &&
     (model.model_id!==UI_MODEL_IDS.M7||state.persistenceV3Write));
   showError(sessionExpired ? 'Phiên đăng nhập đã hết hạn. Lượt này sẽ không được đồng bộ vào tài khoản.' : '');
   if (!session.messages.length) session.title = question.length > 37 ? question.slice(0,37) + '…' : question;
@@ -932,7 +933,7 @@ async function send() {
      assistant.createdAt = new Date().toISOString();
     if (payload.image_saved === true) session.imageStored = true;
     if (isCombined||payload.history_mode === 'LOCAL_ONLY')
-      assistant.notice = isCombined?'Combined: cuộc trò chuyện chỉ được giữ trong tab; chưa đồng bộ lên tài khoản.':'M7: cuộc trò chuyện chỉ được giữ trong tab này; chưa đồng bộ lên tài khoản.';
+      assistant.notice = isCombined?'Combined: cuộc trò chuyện chỉ được giữ trong tab; chưa đồng bộ lên tài khoản.':payload.history_save_reason==='M7_ONE_IMAGE_SCHEMA_LIMIT'?'M7 một ảnh: cuộc trò chuyện và ảnh chỉ giữ trong tab; chưa đồng bộ lên tài khoản.':'M7: cuộc trò chuyện chỉ được giữ trong tab này; chưa đồng bộ lên tài khoản.';
     else if (payload.history_mode === 'TEXT_ONLY')
       assistant.notice = 'Đã đồng bộ văn bản; bộ ảnh chưa được lưu đầy đủ trên tài khoản.';
     else if(payload.history_saved===true)

@@ -11,7 +11,7 @@ test('server capability is authoritative for M7 availability',()=>{
     {model_id:'s3-v04-4b',enabled:true},{model_id:'m7-7b-nb136',enabled:true,verification_status:'VERIFIED'}]}});
   assert.equal(modelForSession(models,UI_MODEL_IDS.M7).model_id,UI_MODEL_IDS.M7);
   assert.equal(validateImageCount(models[2],2),true);assert.equal(validateImageCount(models[2],4),true);
-  assert.equal(validateImageCount(models[2],1),false);assert.equal(validateImageCount(models[2],5),false);
+  assert.equal(validateImageCount(models[2],1),true);assert.equal(validateImageCount(models[2],0),false);assert.equal(validateImageCount(models[2],5),false);
 });
 test('Chat exposes only the three approved Combined routes when Gateway advertises them',()=>{
   const ids=[UI_MODEL_IDS.COMBINED_UNIFORM,UI_MODEL_IDS.COMBINED_BALANCED,UI_MODEL_IDS.NB256_UNIFORM];

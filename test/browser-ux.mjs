@@ -29,7 +29,7 @@ try{
   await context.route('https://vinfqa-public-gateway.ptlocnguyen.workers.dev/**',async route=>{
     const url=new URL(route.request().url());let data={};
     if(url.pathname==='/health')data={status:'ready',capabilities:{extended_demo:true,max_new_tokens:[32,64,128],models:[
-      {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
+      {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
       ...['q25vl7b-combined-uniform-e3-step9876','q25vl7b-combined-balanced-e3-step9876','q25vl7b-nb256-uniform_s1-step1208'].map(model_id=>({model_id,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]})),
     ]}};
     else if(url.pathname==='/history')data={conversations:[]};
@@ -43,9 +43,9 @@ try{
       const token=modelId==='m7-7b-nb136'||isCombined?96:Number(text.match(/name="max_new_tokens"\r\n\r\n(32|64|128)\r\n/)?.[1]||32);
       requests.push({path:url.pathname,modelId,token});
       if(text.includes('QA_429')){await route.fulfill({status:429,contentType:'application/json',body:JSON.stringify({code:'MOCK_RATE_LIMIT',message:'Lỗi mock HTTP 429',request_id:'qa-error',timestamp:new Date().toISOString()})});return;}
-      data={status:'INFERENCE_COMPLETED',answer:text.includes('QA_LONG')?'Câu trả lời MOCK dài '+('chuỗi_liên_tục_'.repeat(60)):'Câu trả lời MOCK',request_id:`qa-${requests.length}`,history_mode:modelId==='m7-7b-nb136'||isCombined?'LOCAL_ONLY':'NONE',provenance:{
+      data={status:'INFERENCE_COMPLETED',answer:text.includes('QA_LONG')?'Câu trả lời MOCK dài '+('chuỗi_liên_tục_'.repeat(60)):'Câu trả lời MOCK',request_id:`qa-${requests.length}`,history_mode:modelId==='m7-7b-nb136'||isCombined?'LOCAL_ONLY':'NONE',history_save_reason:modelId==='m7-7b-nb136'&&(text.match(/name="images"/g)||[]).length===1?'M7_ONE_IMAGE_SCHEMA_LIMIT':null,provenance:{
         inference_mode:modelId?.startsWith('q25vl7b-nb256-')?'NB256_MATCHED_DEV':isCombined?'COMBINED_7B_E3':modelId==='m7-7b-nb136'?'M7_MULTI_IMAGE_DEMO':modelId==='s3-extended-4b'?'EXTENDED_DEMO':'SSRC_V04',
-        model_id:modelId,requested_max_new_tokens:token,max_new_tokens:token,output_tokens:3,image_count:isCombined?4:modelId==='m7-7b-nb136'?4:1,
+        model_id:modelId,requested_max_new_tokens:token,max_new_tokens:token,output_tokens:3,image_count:isCombined?4:modelId==='m7-7b-nb136'?(text.match(/name="images"/g)||[]).length:1,
         elapsed_seconds:.01,verification_status:'VERIFIED',possible_truncation:false,backend_revision:'LOCAL_MOCK',
       }};
     }else throw Error(`Unexpected Gateway request: ${url.pathname}`);
@@ -199,18 +199,17 @@ try{
   await page.locator('#questionInput').fill('Ảnh nào chứa thông tin cần tìm?');
   await page.evaluate(()=>window.__qaTurnstile.callback('LOCAL_MOCK_ONLY'));
   assert.equal(await page.locator('#proofRow').getAttribute('data-state'),'verified');
-  assert.match(await page.locator('#composerValidation').innerText(),/M7.*2–4 ảnh.*thêm 1 ảnh/);
+  assert.equal(await page.locator('#composerValidation').isHidden(),true);
   assert.equal(await page.locator('#sendButton').isEnabled(),true);
-  const beforeIncomplete=requests.length;
+  const oneImageResponse=page.waitForResponse(item=>new URL(item.url()).pathname==='/infer-multi');
   await page.locator('#sendButton').click();
-  assert.equal(requests.length,beforeIncomplete,'One M7 image must not call inference');
-  assert.match(await page.locator('#errorNotice').innerText(),/thêm 1 ảnh/);
-  page.once('dialog',dialog=>dialog.accept());
+  await oneImageResponse;
+  assert.deepEqual(requests.at(-1),{path:'/infer-multi',modelId:'m7-7b-nb136',token:96});
+  await page.locator('.message.assistant .message-note').last().getByText(/M7 một ảnh/).waitFor();
+  await page.locator('#newChat').click();await page.locator('.model-menu > summary').click();await page.locator('#modelChoices button').nth(2).click();
   await page.locator('.attachment-menu > summary').click();await page.locator('#loadSampleImages').click();
   await page.locator('.selected-image-card').nth(3).waitFor();
-  assert.equal(await page.locator('#composerValidation').isHidden(),true);
-  const m7Response=page.waitForResponse(item=>new URL(item.url()).pathname==='/infer-multi');
-  await page.locator('#sendButton').click();await m7Response;
+  await page.locator('#questionInput').fill('Câu hỏi bốn ảnh');await verifyMock();
   assert.deepEqual(requests.at(-1),{path:'/infer-multi',modelId:'m7-7b-nb136',token:96});
   await page.locator('#openSidebar').click();
   const collapsedGap=await page.evaluate(()=>document.querySelector('.chat-item').getBoundingClientRect().top-document.querySelector('#newChat').getBoundingClientRect().bottom);
@@ -224,7 +223,7 @@ try{
   assert.match(await page.locator('#imageViewerMeta').innerText(),/Ảnh 3/);
   await page.locator('#closeImageViewer').click();
   await page.locator('#questionInput').focus();await page.keyboard.press('ArrowUp');
-  assert.equal(await page.locator('#questionInput').inputValue(),'Ảnh nào chứa thông tin cần tìm?');
+  assert.equal(await page.locator('#questionInput').inputValue(),'Câu hỏi bốn ảnh');
   await page.keyboard.press('ArrowDown');assert.equal(await page.locator('#questionInput').inputValue(),'');
   for(let i=0;i<16;i++){
     await page.locator('#questionInput').fill(i===15?'QA_LONG câu hỏi dài '+('nội dung '.repeat(70)):`QA message ${i}`);
@@ -241,7 +240,7 @@ try{
   await page.locator('#questionInput').fill('QA_429');await verifyMock();
   await page.locator('.message').last().getByText('Lỗi mock HTTP 429',{exact:false}).waitFor();
   assert.equal(await page.locator('#errorNotice').isVisible(),false);
-  assert.equal(requests.filter(item=>item.path==='/infer-multi').length,18);
+  assert.equal(requests.filter(item=>item.path==='/infer-multi').length,19);
   await page.setViewportSize({width:320,height:700});
   if(await page.locator('#sidebar').evaluate(node=>node.classList.contains('open')))await page.locator('#closeSidebar').click();
   await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);

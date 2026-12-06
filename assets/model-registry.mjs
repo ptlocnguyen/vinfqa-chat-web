@@ -23,7 +23,7 @@ const NB256_MODELS = Object.freeze([
 export const MODEL_REGISTRY = Object.freeze({
   [UI_MODEL_IDS.V04]:Object.freeze({shortName:'SSRC v04',backbone:'Qwen3-VL-4B',endpoint:'/infer',imageMin:1,imageMax:1,tokenLimits:[32]}),
   [UI_MODEL_IDS.EXTENDED]:Object.freeze({shortName:'Extended 4B',backbone:'Qwen3-VL-4B',endpoint:'/infer',imageMin:1,imageMax:1,tokenLimits:[64,128]}),
-  [UI_MODEL_IDS.M7]:Object.freeze({shortName:'M7 QLoRA 7B',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-multi',imageMin:2,imageMax:4,tokenLimits:[96]}),
+  [UI_MODEL_IDS.M7]:Object.freeze({shortName:'M7 QLoRA 7B',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-multi',imageMin:1,imageMax:4,tokenLimits:[96]}),
   'q25vl7b-combined-uniform-e3-step9876':Object.freeze({shortName:'Combined Uniform E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_uniform',checkpoint:'E3 · 9876',trainingSeed:null}),
   'q25vl7b-combined-balanced-e3-step9876':Object.freeze({shortName:'Combined Balanced E3',backbone:'Qwen2.5-VL-7B',endpoint:'/infer-combined',imageMin:1,imageMax:4,tokenLimits:[96],strategy:'combined_balanced',checkpoint:'E3 · 9876',trainingSeed:null}),
   'q25vl7b-m7-text-nb136-seed1-step1208':Object.freeze({shortName:'M7 Text · NB136',backbone:'Qwen2.5-VL-7B',endpoint:'catalog-only',imageMin:null,imageMax:null,tokenLimits:[],strategy:'m7_text',checkpoint:'NB136 · 1208',trainingSeed:20261122,researchOnly:true}),
@@ -93,7 +93,7 @@ export function uiModelCapabilities(healthPayload) {
     {model_id:UI_MODEL_IDS.EXTENDED,label:'Qwen3-VL-4B · Extended',enabled:extended ? extended.enabled === true : healthPayload?.capabilities?.extended_demo===true,
       image_min:1,image_max:1,max_new_tokens:legacyLimits.filter(value=>value===64||value===128)},
     {model_id:UI_MODEL_IDS.M7,label:'M7 QLoRA 7B · Multi-image',enabled:m7?.enabled === true,
-      image_min:2,image_max:4,max_new_tokens:[96],verification_status:m7?.verification_status || 'DISABLED'},
+      image_min:1,image_max:4,max_new_tokens:[96],verification_status:m7?.verification_status || 'DISABLED'},
     ...[
       UI_MODEL_IDS.COMBINED_UNIFORM,UI_MODEL_IDS.COMBINED_BALANCED,UI_MODEL_IDS.NB256_UNIFORM,
     ].map(modelId=>{

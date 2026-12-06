@@ -1,4 +1,4 @@
-import {MODEL_REGISTRY,UI_MODEL_IDS} from './model-registry.mjs?v=20261206-3';
+import {MODEL_REGISTRY,UI_MODEL_IDS} from './model-registry.mjs?v=20261207-1';
 import {disambiguateNames,imageSha256} from './image-items.mjs';
 import {icon,setIcon} from './lucide-icons.mjs';
 import {SAMPLE_IMAGES,SAMPLE_SCENARIOS,compatibleModels,validateResearchTrial,makeResearchForm,checkedResult,comparisonType,comparisonLabel,researchExport,researchCsv,researchMarkdown} from './research-core.mjs?v=20261206-3';

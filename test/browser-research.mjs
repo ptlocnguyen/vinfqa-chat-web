@@ -28,7 +28,7 @@ try{
     const path=new URL(route.request().url()).pathname;
     if(path==='/health'){
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({status:healthMode,capabilities:{max_new_tokens:[32,64,128],models:[
-        {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
+        {model_id:'s3-v04-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},{model_id:'s3-extended-4b',enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},{model_id:'m7-7b-nb136',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
         {model_id:'q25vl7b-combined-uniform-e3-step9876',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
         {model_id:'q25vl7b-combined-balanced-e3-step9876',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
         {model_id:'q25vl7b-nb256-uniform_s1-step1208',enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
@@ -99,7 +99,7 @@ try{
   await page.getByText(/Backend SSRC v04: Chưa xác minh/).waitFor();
   assert.equal(await page.locator('#researchBackendHint').isHidden(),true);
   assert.equal(await page.locator('#researchBackendVerify').count(),0);
-  assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),5);
+  assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),6);
   await page.locator('#addTrialButton').click();
   assert.equal(await page.locator('#addToken').isDisabled(),true);
   assert.equal(await page.locator('.research-trial').count(),1,'v04 32 cannot be framed as a token-only comparison');

@@ -10,7 +10,7 @@ import {safeTurnstileErrorCode,turnstileErrorText,turnstileWidgetOptions} from '
 const health={status:'ready',capabilities:{max_new_tokens:[32,64,128],models:[
   {model_id:UI_MODEL_IDS.V04,enabled:true,image_min:1,image_max:1,max_new_tokens:[32]},
   {model_id:UI_MODEL_IDS.EXTENDED,enabled:true,image_min:1,image_max:1,max_new_tokens:[64,128]},
-  {model_id:UI_MODEL_IDS.M7,enabled:true,image_min:2,image_max:4,max_new_tokens:[96]},
+  {model_id:UI_MODEL_IDS.M7,enabled:true,image_min:1,image_max:4,max_new_tokens:[96]},
 ]}};
 const file=new File([new Uint8Array([137,80,78,71])],'fixture.png',{type:'image/png'});
 const image={file,sha256:'a'.repeat(64),source:'uploaded'};
@@ -30,7 +30,7 @@ test('synthetic library answers match locked PNG bytes and arithmetic',async()=>
 test('research capabilities fail closed and enforce image count plus advertised limits',()=>{
   assert.deepEqual(compatibleModels(null,1),[]);
   assert.deepEqual(compatibleModels({...health,status:'paused'},1),[]);
-  assert.deepEqual(compatibleModels(health,1).map(m=>[m.model_id,m.max_new_tokens]),[[UI_MODEL_IDS.V04,[32]],[UI_MODEL_IDS.EXTENDED,[64,128]]]);
+  assert.deepEqual(compatibleModels(health,1).map(m=>[m.model_id,m.max_new_tokens]),[[UI_MODEL_IDS.V04,[32]],[UI_MODEL_IDS.EXTENDED,[64,128]],[UI_MODEL_IDS.M7,[96]]]);
   assert.deepEqual(compatibleModels(health,4).map(m=>m.model_id),[UI_MODEL_IDS.M7]);
   const changed=structuredClone(health);changed.capabilities.models[1].max_new_tokens=[64];
   assert.deepEqual(compatibleModels(changed,1)[1].max_new_tokens,[64]);
@@ -57,7 +57,8 @@ test('each trial builds only its selected Gateway route and does not include aut
     assert.equal(packed.body.get('turnstile'),'mock-turnstile');
     assert.equal(packed.body.get('conversation_id'),null);
   }
-  assert.ok(validateResearchTrial({modelId:UI_MODEL_IDS.M7,maxNewTokens:96,question:'? Вот'},[image],multi));
+  assert.equal(validateResearchTrial({modelId:UI_MODEL_IDS.M7,maxNewTokens:96,question:'? Вот'},[image],multi),null);
+  assert.ok(validateResearchTrial({modelId:UI_MODEL_IDS.M7,maxNewTokens:96,question:'? Вот'},[],multi));
   assert.ok(validateResearchTrial({modelId:UI_MODEL_IDS.V04,maxNewTokens:128,question:'? x'},[image],one));
 });
 
