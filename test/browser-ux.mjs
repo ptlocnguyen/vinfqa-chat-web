@@ -213,7 +213,8 @@ try{
   await page.waitForTimeout(300);
   if(process.env.VISUAL_QA_DIR)await page.screenshot({path:process.env.VISUAL_QA_DIR+'/after-34-messages-local-mock.png'});
   await page.locator('#questionInput').fill('QA_429');await verifyMock();
-  await page.locator('#sendButton').click();await page.locator('#errorNotice').getByText('Lỗi mock HTTP 429',{exact:false}).waitFor();
+  await page.locator('#sendButton').click();await page.locator('.message').last().getByText('Lỗi mock HTTP 429',{exact:false}).waitFor();
+  assert.equal(await page.locator('#errorNotice').isVisible(),false);
   assert.equal(requests.filter(item=>item.path==='/infer-multi').length,18);
   await page.setViewportSize({width:320,height:700});
   if(await page.locator('#sidebar').evaluate(node=>node.classList.contains('open')))await page.locator('#closeSidebar').click();

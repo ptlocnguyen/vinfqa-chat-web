@@ -907,7 +907,8 @@ async function send() {
       ? 'Trình duyệt đã chờ quá 6 phút 30 giây. Request có thể đã tới backend; kiểm tra trạng thái trước khi gửi lại và dùng CAPTCHA mới nếu thử thủ công.'
       : (error.message || 'Lỗi kết nối.');
     assistant.text = 'Không thể hoàn thành lượt suy luận. ' + message;
-    if(!lifecycleStatusShown)showError(message);
+    // The failed assistant turn already shows the diagnostic. Keep one visible copy.
+    if(!lifecycleStatusShown && state.active!==session.id)showError(message);
   } finally {
     if(!assistant.createdAt)assistant.createdAt=new Date().toISOString();
     assistant.loading = false; state.busy = false; resetChallenge();

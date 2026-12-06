@@ -152,3 +152,11 @@ Research Workspace giúp kiểm thử chức năng có kiểm soát; đánh giá
 - M7 production evidence người dùng cung cấp: request `7735acc1-c0c0-4a93-aa75-646a04516a66`, bốn ảnh, answer `95`, tham chiếu `85`, 3/96 tokens, provenance VERIFIED, backend 2.407 s, tổng 11.368 s. Technical smoke PASS; answer correctness FAIL. Không chạy lại inference.
 - NB256 Uniform S1 vẫn chưa được xác nhận bằng production inference qua Turnstile thật. Xem [`docs/FINAL_ACCEPTANCE_CHECKLIST.md`](docs/FINAL_ACCEPTANCE_CHECKLIST.md) để chạy một lượt thủ công nếu người dùng chọn nghiệm thu và quota đủ. Ảnh mẫu tổng hợp A–D có sẵn tại `assets/samples/`; để trống reference khi gửi.
 - Unit tests 41/41; browser mock của Chat, Lab, Models, Admin, persistence, lifecycle đều PASS. Browser coverage gồm Turnstile callbacks, Combined routing, lỗi quota, dark/light và viewport 320 px. Không chạy GPU. Mock không xác minh Siteverify thật, startup backend hay chất lượng mô hình.
+
+## Rà soát chất lượng cuối 06/12/2026
+
+Sáu model được Gateway công bố gồm SSRC v04, Extended 4B, M7 NB136, Combined Uniform/Balanced E3 và NB256 Uniform S1. Chỉ capability của Gateway và trạng thái runtime tại thời điểm kiểm tra quyết định model có thể chọn; HTTP 200 đơn lẻ không chứng minh inference thành công. NB256 dùng `NB256_MATCHED_DEV`, khác mode `COMBINED_7B_E3` của E3 dù dùng cùng endpoint `/infer-combined`.
+
+Người dùng báo cáo lượt NB256 Uniform S1 trên bốn ảnh A–D: answer 95, reference 85, backend 1.560 giây, tổng 10.449 giây, 3/96 tokens, provenance hiển thị VERIFIED. Đây là **technical smoke PASS; answer correctness FAIL** theo báo cáo. Workspace không có JSON response gốc để đối chiếu độc lập, nên các số này được đánh dấu REPORTED. Không dùng lượt này làm benchmark chất lượng.
+
+Rà soát UI/logic cuối sửa một lỗi hiển thị trùng chẩn đoán inference trong câu trả lời và banner Chat. Focused unit 25/25 và browser mocks Chat, Lab, Models/Admin PASS; mock không tiêu thụ GPU. Các thao tác cần phiên đăng nhập Admin thật, Turnstile Siteverify và inference thật không được xác nhận bằng browser mock. Gói bàn giao V4 ngoài Git chứa snapshot source, revisions và giới hạn bằng chứng.
