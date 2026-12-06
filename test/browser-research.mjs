@@ -96,7 +96,8 @@ try{
   await page.locator('#sampleDisclosure summary').click();
   await page.locator('[data-scenario="chart-a-feb"]').click();
   await page.getByText(/Backend SSRC v04: Chưa xác minh/).waitFor();
-  await page.getByText(/Endpoint sẽ được kiểm tra khi bạn gửi lượt thử/).waitFor();
+  await page.getByText(/Có thể kiểm tra readiness mà chưa gửi inference/).waitFor();
+  await page.locator('#researchBackendVerify').waitFor({state:'visible'});
   assert.equal(await page.locator('.research-trial select[aria-label="Model cho lượt thử"] option').count(),5);
   await page.locator('#addTrialButton').click();
   assert.equal(await page.locator('#addToken').isDisabled(),true);
