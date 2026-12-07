@@ -324,7 +324,7 @@ async function runTrial(id){
   consumeVerification();state.busy=true;resetTrial(trial);trial.status='RUNNING';trial.startedAt=new Date().toISOString();renderTrials();note('Đang gửi đúng một request. Không gửi song song hoặc tự thử lại.');
   const begin=performance.now();
   try{
-    const response=await fetch(`${apiBase}${packed.endpoint}`,{method:'POST',body:packed.body,signal:AbortSignal.timeout(390_000)});
+    const response=await fetch(`${apiBase}${packed.endpoint}`,{method:'POST',body:packed.body,signal:AbortSignal.timeout(480_000)});
     trial.httpStatus=response.status;let payload;
     try{payload=await response.json();}catch{throw Error('INVALID_GATEWAY_JSON');}
     const rawRequestId=typeof payload.request_id==='string'?payload.request_id:response.headers.get('X-Request-ID');

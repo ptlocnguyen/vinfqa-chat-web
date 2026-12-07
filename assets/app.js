@@ -14,7 +14,7 @@ const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
 // Four M7 images upload sequentially (up to 4 × 45s), then submit (30s) and await SSE (150s).
 // Leave room for that 360s upstream ceiling plus gateway/quota overhead.
-const INFERENCE_TIMEOUT_MS = 390_000;
+const INFERENCE_TIMEOUT_MS = 480_000;
 const HEALTH_TIMEOUT_MS = 10_000;
 const BACKEND_STATUS_TIMEOUT_MS = 15_000;
 const HEALTH_RETRY_DELAYS_MS = [3_000,10_000,30_000];
@@ -896,6 +896,7 @@ async function send() {
       if (payload.code === 'EXTENDED_BACKEND_UNAVAILABLE') {
         state.models=state.models.map(item=>item.model_id===UI_MODEL_IDS.EXTENDED?{...item,enabled:false}:item);syncModelControls();syncTokenControls();
       }
+      if(payload.code==='INFERENCE_BUSY')restoreQuestion=true;
       const suffix = response.status === 429 ? retryLabel(response.headers.get('Retry-After')) : '';
       const safeCode = typeof payload.code === 'string' && /^[A-Z0-9_]{2,64}$/.test(payload.code) ? payload.code : '';
       const requestId = typeof (payload.request_id || response.headers.get('X-Request-ID')) === 'string'
@@ -946,7 +947,7 @@ async function send() {
   } catch (error) {
     if(restoreQuestion){refs.question.value=question;session.draft=question;resizeInput();}
     const message = error?.name === 'TimeoutError'
-      ? 'Trình duyệt đã chờ quá 6 phút 30 giây. Request có thể đã tới backend; kiểm tra trạng thái trước khi gửi lại và dùng CAPTCHA mới nếu thử thủ công.'
+      ? 'Trình duyệt đã chờ quá 8 phút. Request có thể đã tới backend; kiểm tra trạng thái trước khi gửi lại và dùng CAPTCHA mới nếu thử thủ công.'
       : (error.message || 'Lỗi kết nối.');
     assistant.text = 'Không thể hoàn thành lượt suy luận. ' + message;
     // The failed assistant turn already shows the diagnostic. Keep one visible copy.

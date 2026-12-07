@@ -23,6 +23,6 @@ test('gallery preserves source order and each image opens the existing large vie
 });
 
 test('browser wait covers the maximum sequential four-image gateway timeout budget',()=>{
-  assert.match(app,/INFERENCE_TIMEOUT_MS\s*=\s*390_000/);
-  assert.match(app,/6 phút 30 giây/);
+  assert.match(app,/INFERENCE_TIMEOUT_MS\s*=\s*480_000/);
+  assert.match(app,/8 phút/);
 });
