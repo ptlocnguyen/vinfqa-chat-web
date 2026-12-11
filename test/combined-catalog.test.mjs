@@ -55,4 +55,9 @@ test('Combined Lab request remains tab-only and checks output identity',()=>{
   assert.equal(checkedResult(payload,nbTrial,2),null);
   assert.equal(checkedResult(nbPayload,trial,2),null);
   assert.equal(checkedResult({...nbPayload,provenance:{...nbPayload.provenance,inference_mode:'COMBINED_7B_E3'}},nbTrial,2),null);
+  for(const [result,selected] of [[payload,trial],[nbPayload,nbTrial]]){
+    const {model_id,...withoutId}=result.provenance;
+    assert.equal(checkedResult({...result,provenance:withoutId},selected,2),null);
+    assert.equal(checkedResult({...result,provenance:{...result.provenance,model_id:'wrong-model'}},selected,2),null);
+  }
 });

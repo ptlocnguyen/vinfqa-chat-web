@@ -51,9 +51,11 @@ export function makeResearchForm(trial,images,turnstileToken){
 export function checkedResult(payload,trial,imageCount){
   const provenance=payload?.provenance;
   const expectedMode=expectedInferenceMode(trial.modelId);
+  const requiresModelId=trial.modelId==='m7-7b-nb136'||MODEL_REGISTRY[trial.modelId]?.endpoint==='/infer-combined';
   if(!expectedMode||payload?.status!=='INFERENCE_COMPLETED'||typeof payload.answer!=='string'||!provenance||
       provenance.verification_status!=='VERIFIED'||provenance.inference_mode!==expectedMode||
-      (provenance.model_id!=null&&provenance.model_id!==trial.modelId)||
+      (requiresModelId?provenance.model_id!==trial.modelId:
+        provenance.model_id!=null&&provenance.model_id!==trial.modelId)||
       provenance.max_new_tokens!==trial.maxNewTokens||provenance.requested_max_new_tokens!==trial.maxNewTokens||
       !Number.isInteger(provenance.output_tokens)||provenance.output_tokens<0||provenance.output_tokens>trial.maxNewTokens||
       ((trial.modelId==='m7-7b-nb136'||MODEL_REGISTRY[trial.modelId]?.endpoint==='/infer-combined')&&provenance.image_count!==imageCount))return null;

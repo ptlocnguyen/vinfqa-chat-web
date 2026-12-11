@@ -73,6 +73,8 @@ test('result contract validates mode, cap, model if present, count and output to
   const m7={...payload,provenance:{...payload.provenance,inference_mode:'M7_MULTI_IMAGE_DEMO',model_id:UI_MODEL_IDS.M7,requested_max_new_tokens:96,max_new_tokens:96,image_count:4}};
   assert.equal(checkedResult(m7,{modelId:UI_MODEL_IDS.M7,maxNewTokens:96},4)?.answer,'24');
   assert.equal(checkedResult(m7,{modelId:UI_MODEL_IDS.M7,maxNewTokens:96},2),null);
+  const {model_id,...m7WithoutId}=m7.provenance;
+  assert.equal(checkedResult({...m7,provenance:m7WithoutId},{modelId:UI_MODEL_IDS.M7,maxNewTokens:96},4),null);
 });
 
 test('comparison metadata separates backend changes from token-only changes',()=>{
